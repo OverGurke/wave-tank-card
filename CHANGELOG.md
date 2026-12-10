@@ -2,6 +2,13 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.2.1
+
+- `value_position: custom` (editor: "Free position / Frei positionieren"): place the value anywhere on the card with `value_x` / `value_y` (percent of the card, 0–100) and an optional font size `value_size` (px). The value always stays inside the card and moves along when the card is resized.
+- `extras_position: custom` with `extras_x` / `extras_y` does the same for the additional values (chips).
+- Visual editor: sliders for the position appear when "Free position" is selected.
+- Existing configurations and the options `inside` / `below` are unchanged.
+
 ## 0.2.0
 
 - New option `extras`: any number of additional values from other sensors (e.g. temperature, conductivity / Leitwert, pH, pressure), shown as small chips below or inside the container (`extras_position`). Per entry: `entity`, `name`, `icon`, `attribute`, `unit`, `decimals`, `thresholds`.

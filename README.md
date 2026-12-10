@@ -19,7 +19,7 @@ An animated liquid level card for Home Assistant. A container (tank, cylinder, r
 - Fill level follows any numeric entity (or one of its attributes), with configurable `min` / `max`
 - Five container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank)
 - Fixed color or color thresholds (e.g. red when the oil tank is almost empty)
-- Show the value, the percentage, or both, inside or below the container
+- Show the value, the percentage, or both, inside or below the container, or anywhere on the card (`value_position: custom`)
 - Any number of additional values from other sensors as small chips (e.g. water temperature, conductivity, pH, pressure); one of them can drive the liquid color
 - Visual editor in the dashboard UI (German and English labels)
 - Light and dark themes, respects `prefers-reduced-motion`
@@ -79,9 +79,12 @@ entity: sensor.water_tank_level
 | `show_name` | boolean | `true` | Show the title |
 | `show_value` | boolean | `true` | Show the value |
 | `display` | string | `value` | `value`, `percent`, `both` |
-| `value_position` | string | `inside` | `inside` or `below` the container |
+| `value_position` | string | `inside` | `inside` or `below` the container, or `custom` (free position, see below) |
+| `value_x` / `value_y` | number | `50` / `50` | With `custom`: position in % of the card (0 = left/top, 100 = right/bottom) |
+| `value_size` | number | automatic | With `custom`: font size of the value in px |
 | `extras` | list | – | Additional values, see below |
-| `extras_position` | string | `below` | `below` the container or `inside` it (under the value) |
+| `extras_position` | string | `below` | `below` the container, `inside` it (under the value), or `custom` |
+| `extras_x` / `extras_y` | number | `50` / `100` | With `custom`: position of the chips in % of the card |
 | `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
 
 ### Color thresholds
@@ -148,6 +151,28 @@ Tapping a chip opens that sensor's more-info dialog. In the visual editor, use *
 
 More examples are in [`examples/`](examples/).
 
+### Free position (`custom`)
+
+Set `value_position: custom` to place the value anywhere on the card. `value_x` and `value_y` are percentages of the card (0 = left / top edge, 50 = center, 100 = right / bottom edge). The value always stays inside the card, at 100 it touches the right or bottom edge. Text is left-aligned on the left third, right-aligned on the right third and centered in between. Because the position is relative, it follows the card when you change its height or size in a sections dashboard. `extras_position: custom` with `extras_x` / `extras_y` does the same for the chips.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.water_tank
+shape: round
+value_position: custom
+value_x: 100     # right edge
+value_y: 15      # near the top
+value_size: 28   # px, optional
+extras_position: custom
+extras_x: 0
+extras_y: 100    # bottom left corner
+extras:
+  - entity: sensor.water_temperature
+    icon: mdi:thermometer
+```
+
+In the visual editor, pick **Value position → Free position**; sliders for the position and a font size field appear below.
+
 ### Theming
 
 | CSS variable | Effect |
@@ -172,7 +197,7 @@ Open [`demo/index.html`](demo/index.html) in any browser to try the card without
 
 ## Versions
 
-The card uses small 0.x steps (0.1.0 → 0.1.1 → 0.2.0 → …). See [CHANGELOG.md](CHANGELOG.md).
+The card uses small 0.x steps (0.1.0 → 0.1.1 → 0.2.0 → 0.2.1 → …). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

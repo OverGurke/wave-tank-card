@@ -19,7 +19,7 @@ Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylind
 - Füllstand folgt jeder numerischen Entität (oder einem ihrer Attribute), `min` / `max` einstellbar
 - Fünf Behälterformen: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder)
 - Feste Farbe oder Farbschwellen (z. B. rot, wenn der Öltank fast leer ist)
-- Anzeige von Wert, Prozent oder beidem, im oder unter dem Behälter
+- Anzeige von Wert, Prozent oder beidem, im oder unter dem Behälter oder frei auf der Karte (`value_position: custom`)
 - Beliebig viele Zusatzwerte anderer Sensoren als kleine Chips (z. B. Wassertemperatur, Leitwert, pH, Druck); einer davon kann die Flüssigkeitsfarbe steuern
 - Visueller Editor im Dashboard (deutsche und englische Beschriftung)
 - Helles und dunkles Theme, beachtet `prefers-reduced-motion`
@@ -79,9 +79,12 @@ entity: sensor.wassertank_fuellstand
 | `show_name` | Ja/Nein | `true` | Titel anzeigen |
 | `show_value` | Ja/Nein | `true` | Wert anzeigen |
 | `display` | Text | `value` | `value` (Wert), `percent` (Prozent), `both` (beides) |
-| `value_position` | Text | `inside` | `inside` (im Behälter) oder `below` (darunter) |
+| `value_position` | Text | `inside` | `inside` (im Behälter), `below` (darunter) oder `custom` (frei, siehe unten) |
+| `value_x` / `value_y` | Zahl | `50` / `50` | Bei `custom`: Position in % der Karte (0 = links/oben, 100 = rechts/unten) |
+| `value_size` | Zahl | automatisch | Bei `custom`: Schriftgröße des Werts in px |
 | `extras` | Liste | – | Zusatzwerte, siehe unten |
-| `extras_position` | Text | `below` | `below` (unter dem Behälter) oder `inside` (im Behälter, unter dem Wert) |
+| `extras_position` | Text | `below` | `below` (unter dem Behälter), `inside` (im Behälter, unter dem Wert) oder `custom` (frei) |
+| `extras_x` / `extras_y` | Zahl | `50` / `100` | Bei `custom`: Position der Chips in % der Karte |
 | `tap_action` | Text | Mehr-Infos | `none` schaltet den Mehr-Infos-Dialog beim Antippen ab |
 
 ### Farbschwellen
@@ -148,6 +151,28 @@ Antippen eines Chips öffnet den Mehr-Infos-Dialog dieses Sensors. Im visuellen 
 
 Weitere Beispiele liegen in [`examples/`](examples/).
 
+### Frei positionieren (`custom`)
+
+Mit `value_position: custom` lässt sich der Wert beliebig auf der Karte platzieren. `value_x` und `value_y` sind Prozent der Karte (0 = linker / oberer Rand, 50 = Mitte, 100 = rechter / unterer Rand). Der Wert bleibt immer innerhalb der Karte, bei 100 liegt er bündig am rechten bzw. unteren Rand. Im linken Drittel ist der Text linksbündig, im rechten rechtsbündig, dazwischen zentriert. Weil die Position relativ ist, wandert sie mit, wenn die Karte höher oder breiter wird (auch im Sections-Dashboard). `extras_position: custom` mit `extras_x` / `extras_y` macht dasselbe für die Chips.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.wassertank
+shape: round
+value_position: custom
+value_x: 100     # rechter Rand
+value_y: 15      # weit oben
+value_size: 28   # px, optional
+extras_position: custom
+extras_x: 0
+extras_y: 100    # unten links
+extras:
+  - entity: sensor.wassertemperatur
+    icon: mdi:thermometer
+```
+
+Im visuellen Editor: **Position des Werts → Frei positionieren**, darunter erscheinen Schieberegler für die Position und ein Feld für die Schriftgröße.
+
 ### Theme-Anpassung
 
 | CSS-Variable | Wirkung |
@@ -172,7 +197,7 @@ bubbles: true
 
 ## Versionen
 
-Die Karte zählt in kleinen 0.x-Schritten (0.1.0 → 0.1.1 → 0.2.0 → …). Siehe [CHANGELOG.md](CHANGELOG.md).
+Die Karte zählt in kleinen 0.x-Schritten (0.1.0 → 0.1.1 → 0.2.0 → 0.2.1 → …). Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Lizenz
 

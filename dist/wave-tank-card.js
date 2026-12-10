@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -87,11 +87,15 @@ const DEFAULTS = {
   show_name: true,
   show_value: true,
   display: "value", // value | percent | both
-  value_position: "inside", // inside | below
-  extras_position: "below", // below | inside
+  value_position: "inside", // inside | below | custom
+  extras_position: "below", // below | inside | custom
 };
 
-const EXTRA_POS = ["below", "inside"];
+const VALUE_POS = ["inside", "below", "custom"];
+const EXTRA_POS = ["below", "inside", "custom"];
+
+/** Clamp a percentage (0..100) with a fallback. */
+const pct = (v, fallback) => Math.max(0, Math.min(100, num(v, fallback)));
 
 /** Normalize a thresholds list: keep valid entries, numbers as numbers, sorted ascending. */
 const normThresholds = (list) =>
@@ -162,6 +166,12 @@ const I18N = {
     color_by: "Liquid color follows this value",
     extra_thresholds_hint: "Colors the icon from this value on, and the liquid if the switch above is on.",
     extras_position: "Additional values position",
+    custom: "Free position",
+    value_x: "Value: horizontal position (%)",
+    value_y: "Value: vertical position (%)",
+    value_size: "Value: font size (px, empty = automatic)",
+    extras_x: "Additional values: horizontal position (%)",
+    extras_y: "Additional values: vertical position (%)",
   },
   de: {
     unavailable: "nicht verfügbar",
@@ -209,6 +219,12 @@ const I18N = {
     color_by: "Flüssigkeitsfarbe richtet sich nach diesem Wert",
     extra_thresholds_hint: "Färbt ab diesem Wert das Symbol, und die Flüssigkeit, wenn der Schalter oben an ist.",
     extras_position: "Position der Zusatzwerte",
+    custom: "Frei positionieren",
+    value_x: "Wert: Position waagerecht (%)",
+    value_y: "Wert: Position senkrecht (%)",
+    value_size: "Wert: Schriftgröße (px, leer = automatisch)",
+    extras_x: "Zusatzwerte: Position waagerecht (%)",
+    extras_y: "Zusatzwerte: Position senkrecht (%)",
   },
 };
 
@@ -297,6 +313,13 @@ class WaveTankCard extends HTMLElement {
     cfg.height = Math.max(60, num(cfg.height, 200));
     cfg.thresholds = normThresholds(cfg.thresholds);
     if (!EXTRA_POS.includes(cfg.extras_position)) cfg.extras_position = "below";
+    if (!VALUE_POS.includes(cfg.value_position)) cfg.value_position = "inside";
+    cfg.value_x = pct(cfg.value_x, 50);
+    cfg.value_y = pct(cfg.value_y, 50);
+    cfg.value_size = num(cfg.value_size, null);
+    if (cfg.value_size !== null) cfg.value_size = Math.max(8, Math.min(200, cfg.value_size));
+    cfg.extras_x = pct(cfg.extras_x, 50);
+    cfg.extras_y = pct(cfg.extras_y, 100);
     cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
       .map((e) => (typeof e === "string" ? { entity: e } : e))
       .filter((e) => e && typeof e === "object" && e.entity)
@@ -432,6 +455,16 @@ class WaveTankCard extends HTMLElement {
          </linearGradient>`;
 
     const extrasIn = c.extras.length > 0 && c.extras_position === "inside";
+    const extrasFree = c.extras.length > 0 && c.extras_position === "custom";
+    const valueIn = c.show_value && c.value_position === "inside";
+    const valueFree = c.show_value && c.value_position === "custom";
+    // Free placement: x/y in % of the card. The anchor moves with the position (0 = left/top edge,
+    // 100 = right/bottom edge), so the block always stays inside the card.
+    const free = (x, y, cls, inner) => {
+      const align = x <= 33 ? "start" : x >= 67 ? "end" : "center";
+      const text = align === "start" ? "left" : align === "end" ? "right" : "center";
+      return `<div class="free ${cls}" style="left:${x}%;top:${y}%;transform:translate(-${x}%,-${y}%);align-items:${align === "center" ? "center" : "flex-" + align};text-align:${text}">${inner}</div>`;
+    };
     const extras = c.extras.length
       ? `<div class="extras">${c.extras.map((_, i) => `<div class="chip" data-i="${i}"><span class="ic"></span><span class="n"></span><span class="v"></span></div>`).join("")}</div>`
       : "";
@@ -447,6 +480,7 @@ class WaveTankCard extends HTMLElement {
           flex-direction: column;
           cursor: pointer;
           overflow: hidden;
+          position: relative;
         }
         .name {
           font-size: 1.1em;
@@ -503,6 +537,18 @@ class WaveTankCard extends HTMLElement {
           text-shadow: 0 0 6px var(--card-background-color, var(--ha-card-background, #fff)),
                        0 0 2px var(--card-background-color, var(--ha-card-background, #fff));
         }
+        .free-area { position: absolute; inset: 8px; pointer-events: none; }
+        .free {
+          position: absolute; display: flex; flex-direction: column; width: max-content; max-width: 100%; box-sizing: border-box;
+          color: var(--primary-text-color);
+          text-shadow: 0 0 6px var(--card-background-color, var(--ha-card-background, #fff)),
+                       0 0 2px var(--card-background-color, var(--ha-card-background, #fff));
+        }
+        .free .value { font-size: ${c.value_size ? c.value_size + "px" : "2em"}; }
+        .free .sub { font-size: ${c.value_size ? Math.max(10, Math.round(c.value_size * 0.45)) + "px" : "0.95em"}; }
+        .free .extras { margin-top: 0; pointer-events: auto; justify-content: inherit; }
+        .free.fv .extras { margin-top: 6px; }
+        .free .chip { background: ${MIX_OK ? "color-mix(in srgb, var(--card-background-color, var(--ha-card-background, #fff)) 75%, transparent)" : "var(--card-background-color, var(--ha-card-background, #fff))"}; }
         .label.below { position: static; margin-top: 8px; text-shadow: none; }
         .label.below .value { font-size: 2em; }
         .value { font-size: clamp(1.1em, 13cqi, 2em); font-weight: 600; line-height: 1.1; }
@@ -550,10 +596,11 @@ class WaveTankCard extends HTMLElement {
               ${s.gloss ? s.gloss(s.w, s.h) : `<rect x="${s.w * 0.14}" y="0" width="${s.w * 0.08}" height="${s.h}" rx="${s.w * 0.04}"/>`}
             </g>
           </svg>
-          ${(c.show_value && c.value_position !== "below") || extrasIn ? `<div class="label">${c.show_value && c.value_position !== "below" ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
+          ${valueIn || extrasIn ? `<div class="label">${valueIn ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
         </div>
         ${c.show_value && c.value_position === "below" ? `<div class="label below"><div class="value"></div><div class="sub"></div></div>` : ""}
-        ${c.extras.length && !extrasIn ? extras : ""}
+        ${c.extras.length && !extrasIn && !extrasFree ? extras : ""}
+        ${valueFree || extrasFree ? `<div class="free-area">${valueFree ? free(c.value_x, c.value_y, "fv", `<div class="value"></div><div class="sub"></div>`) : ""}${extrasFree ? free(c.extras_x, c.extras_y, "fe", extras) : ""}</div>` : ""}
       </ha-card>
     `;
 
@@ -955,7 +1002,7 @@ class WaveTankCardEditor extends HTMLElement {
           },
           {
             name: "value_position",
-            selector: { select: { mode: "dropdown", options: ["inside", "below"].map((v) => ({ value: v, label: L(v) })) } },
+            selector: { select: { mode: "dropdown", options: VALUE_POS.map((v) => ({ value: v, label: L(v) })) } },
           },
           {
             name: "extras_position",
@@ -963,6 +1010,19 @@ class WaveTankCardEditor extends HTMLElement {
           },
         ],
       },
+      ...(this._config.value_position === "custom"
+        ? [
+            { name: "value_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+            { name: "value_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+            { name: "value_size", selector: { number: { min: 8, max: 200, step: 1, mode: "box", unit_of_measurement: "px" } } },
+          ]
+        : []),
+      ...(this._config.extras_position === "custom"
+        ? [
+            { name: "extras_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+            { name: "extras_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+          ]
+        : []),
     ];
   }
 
@@ -1078,7 +1138,10 @@ class WaveTankCardEditor extends HTMLElement {
       }
       this._form.hass = this._hass;
       this._form.schema = this._schema();
-      this._form.data = { ...DEFAULTS, ...this._config };
+      const free = {};
+      if (this._config.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
+      if (this._config.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
+      this._form.data = { ...DEFAULTS, ...free, ...this._config };
     }
 
     this.shadowRoot.querySelector(".color-title").textContent = L("color");

@@ -1,0 +1,17 @@
+# Free position / Frei positionieren (0.2.1)
+# x/y in % of the card / in % der Karte: 0 = left/top (links/oben), 100 = right/bottom (rechts/unten)
+type: custom:wave-tank-card
+entity: sensor.water_tank
+name: Wassertank
+shape: round
+value_position: custom   # inside | below | custom
+value_x: 100
+value_y: 15
+value_size: 28           # px, optional
+extras_position: custom  # below | inside | custom
+extras_x: 0
+extras_y: 100
+extras:
+  - entity: sensor.water_temperature
+    icon: mdi:thermometer
+    decimals: 1
