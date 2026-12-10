@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -169,6 +169,10 @@ const DEFAULTS = {
   height: 200,
   bubbles: true,
   wave_style: "classic", // classic | realistic | realistic-performance
+  design: "", // "" (classic look) | calm | neon | glass
+  glow: 0.8, // 0..1 outer glow (design: neon)
+  shine: true, // light rays, caustics, rim light (design)
+  tile: true, // card background and border derived from the liquid colour (design)
   show_name: true,
   show_value: true,
   display: "value", // value | percent | both
@@ -178,6 +182,7 @@ const DEFAULTS = {
   tank_valign: "middle", // top | middle | bottom
 };
 
+const DESIGNS = ["calm", "neon", "glass"];
 const VALUE_POS = ["inside", "below", "beside", "custom"];
 const EXTRA_POS = ["below", "inside", "beside", "custom"];
 const TANK_ALIGN = ["auto", "left", "center", "right", "custom"];
@@ -235,6 +240,14 @@ const I18N = {
     height: "Card height (px)",
     bubbles: "Bubbles",
     wave_style: "Wave style",
+    design: "Design",
+    none: "None (classic look)",
+    calm: "Calm",
+    neon: "Neon",
+    glass: "Glass 3D",
+    glow: "Glow strength",
+    shine: "Light effects (rays, reflections, rim)",
+    tile: "Tint card background from the liquid color",
     classic: "Classic",
     realistic: "Realistic",
     "realistic-performance": "Realistic (light on CPU)",
@@ -306,6 +319,14 @@ const I18N = {
     height: "Kartenhöhe (px)",
     bubbles: "Luftblasen",
     wave_style: "Wellen-Stil",
+    design: "Design",
+    none: "Keins (klassischer Look)",
+    calm: "Ruhig",
+    neon: "Neon",
+    glass: "Glas 3D",
+    glow: "Stärke des Leuchtens",
+    shine: "Lichteffekte (Strahlen, Reflexe, Glanzkante)",
+    tile: "Kartenhintergrund aus der Flüssigkeitsfarbe tönen",
     classic: "Klassisch",
     realistic: "Realistisch",
     "realistic-performance": "Realistisch (sparsam)",
@@ -407,6 +428,103 @@ function wavePath(width, amplitude, waves, depth, phase = 0, open = false) {
   return d;
 }
 
+/* ------------------------------------------------------------------ *
+ * Optional design layer (design: calm | neon | glass). Everything is derived from the
+ * liquid colour (--wtc-c). Without `design` none of this code runs.
+ * ------------------------------------------------------------------ */
+function designFx(c, s, id) {
+  const glass = c.design === "glass";
+  const o = (a) => `stop-opacity="${a}"`;
+  const defs = `
+    <linearGradient id="depth-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0.3" stop-color="#000" ${o(0)}/><stop offset="1" stop-color="#000" ${o(glass ? 0.42 : 0.34)}/></linearGradient>
+    <linearGradient id="cyl-${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" ${o(0.5)}/><stop offset="0.2" stop-color="#000" ${o(0.06)}/><stop offset="0.36" stop-color="#fff" ${o(0.13)}/><stop offset="0.55" stop-color="#fff" ${o(0)}/><stop offset="0.82" stop-color="#000" ${o(0.1)}/><stop offset="1" stop-color="#000" ${o(0.5)}/></linearGradient>
+    <linearGradient id="streak-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" ${o(0.6)}/><stop offset="1" stop-color="#fff" ${o(0.05)}/></linearGradient>
+    <linearGradient id="rim-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${s.w}" y2="${s.h}"><stop offset="0" stop-color="#fff" ${o(0.95)}/><stop offset="0.35" stop-color="#fff" ${o(0.12)}/><stop offset="0.65" stop-color="#fff" ${o(0)}/><stop offset="1" stop-color="#fff" ${o(0.5)}/></linearGradient>
+    <linearGradient id="ray-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" ${o(0.34)}/><stop offset="1" stop-color="#fff" ${o(0)}/></linearGradient>
+    <filter id="blur-${id}" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="5"/></filter>`;
+  // inside the moving liquid group: light rays and caustic blobs that travel with the surface
+  const rd = Math.min(s.h * 0.55, 150);
+  const rays = [0.2, 0.46, 0.72]
+    .map((f, i) => {
+      const x = s.w * f;
+      return `<polygon class="ray r${i}" points="${x},0 ${x + s.w * 0.07},0 ${x + s.w * 0.17},${rd} ${x - s.w * 0.02},${rd}" fill="url(#ray-${id})"/>`;
+    })
+    .join("");
+  const blobs = [[0.28, 16, 0.2], [0.62, 30, 0.17], [0.46, 52, 0.14], [0.8, 44, 0.12], [0.16, 66, 0.1]]
+    .map(([f, y, w], i) => `<ellipse class="caus k${i % 3}" cx="${(s.w * f).toFixed(0)}" cy="${y}" rx="${(s.w * w).toFixed(0)}" ry="${(s.w * w * 0.24).toFixed(0)}"/>`)
+    .join("");
+  const level = c.shine ? `<g class="fx">${rays}${blobs}</g>` : "";
+  const top =
+    `<g clip-path="url(#clip-${id})" class="fx fxtop"><rect width="${s.w}" height="${s.h}" fill="url(#cyl-${id})"/><rect width="${s.w}" height="${s.h}" fill="url(#depth-${id})"/><g class="inner" filter="url(#blur-${id})">${s.outline}</g></g>` +
+    (c.shine ? `<g class="fx rim">${s.outline}</g>` : "");
+  return { defs, level, top };
+}
+
+function designCss(c, id) {
+  const d = c.design;
+  const g = c.glow;
+  const gl = (4 + 14 * g) * Math.min(1, (c.height || 200) / 170); // glow radius in px, smaller for small containers
+  const cm = (p, o = "transparent") => (MIX_OK ? `color-mix(in srgb, var(--wtc-c) ${p}%, ${o})` : o === "transparent" ? "transparent" : o);
+  const base = "var(--card-background-color, #1c1c1c)";
+  let css = `
+        ha-card { overflow: visible; }
+        ha-card.d-calm, ha-card.d-neon, ha-card.d-glass { padding: 14px 10px 16px; border-radius: 18px; }
+        ha-card.notile { background: none !important; border: none !important; box-shadow: none !important; backdrop-filter: none !important; padding: 6px; }
+        .name { text-align: center; font-size: 0.72em; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--wtc-c); margin-bottom: 6px; }
+        .value { font-weight: 700; letter-spacing: -0.02em; font-size: clamp(1.3em, 17cqi, 2.2em); }
+        .value small { font-size: 0.42em; font-weight: 500; opacity: 0.8; margin-left: 3px; letter-spacing: 0; }
+        .fx, .fxtop { pointer-events: none; }
+        ha-card.notile .vessel::after { display: none; }
+        .inner * { fill: none; stroke-width: 14; }
+        .rim * { fill: none; stroke: url(#rim-${id}); stroke-width: 2.2; stroke-linecap: round; }
+        .ray { opacity: 0.4; transform-box: fill-box; transform-origin: top center; animation: wtc-ray 6s ease-in-out infinite; }
+        .ray.r1 { animation-duration: 7.5s; animation-delay: -2s; } .ray.r2 { animation-duration: 5.2s; animation-delay: -4s; }
+        .caus { fill: #fff; opacity: 0.12; animation: wtc-caus 7s ease-in-out infinite alternate; }
+        .caus.k1 { animation-duration: 9s; animation-delay: -3s; } .caus.k2 { animation-duration: 6s; animation-delay: -5s; }
+        .still .ray, .still .caus { animation-play-state: paused; }
+        @keyframes wtc-ray { 0%,100% { opacity: 0.18; transform: skewX(-7deg); } 50% { opacity: 0.6; transform: skewX(7deg); } }
+        @keyframes wtc-caus { from { transform: translateX(-14px) scaleX(0.85); opacity: 0.06; } to { transform: translateX(14px) scaleX(1.15); opacity: 0.2; } }
+        .d-neon .bubble, .d-glass .bubble, .d-calm .bubble { fill: rgba(255,255,255,0.22); stroke: rgba(255,255,255,0.9); stroke-width: 0.9; }
+        @media (prefers-reduced-motion: reduce) { .ray, .caus, svg { animation: none !important; } }`;
+  if (d === "calm")
+    css += `
+        ha-card.d-calm { background: linear-gradient(165deg, ${cm(12, base)} 0%, ${base} 80%); border: 1px solid ${cm(22)}; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+        .d-calm .glass { stroke: ${cm(45)}; fill: ${cm(5)}; stroke-width: 2.5; }
+        .d-calm .inner * { stroke: #000; opacity: .4; }
+        .d-calm .gloss { opacity: .1; }`;
+  if (d === "neon")
+    css += `
+        ha-card.d-neon { background: radial-gradient(130% 70% at 50% 108%, ${cm(30, base)} 0%, transparent 70%), linear-gradient(165deg, ${cm(9, base)}, ${base}); border: 1px solid ${cm(50)}; box-shadow: 0 0 ${gl * 1.4}px ${cm(24)}, inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 22px ${cm(10)}; }
+        .d-neon svg { filter: drop-shadow(0 0 ${gl * 0.5}px ${cm(55)}) drop-shadow(0 0 ${gl * 1.4}px ${cm(24)}); ${g > 0 ? "animation: wtc-breathe 4.5s ease-in-out infinite;" : ""} }
+        @keyframes wtc-breathe {
+          0%,100% { filter: drop-shadow(0 0 ${gl * 0.5}px ${cm(55)}) drop-shadow(0 0 ${gl * 1.4}px ${cm(24)}); }
+          50% { filter: drop-shadow(0 0 ${gl * 0.9}px ${cm(75)}) drop-shadow(0 0 ${gl * 2}px ${cm(36)}); } }
+        .d-neon .glass { stroke: ${cm(85, "#fff")}; stroke-width: 2.6; fill: ${cm(7)}; }
+        .d-neon .liquid { filter: saturate(1.3) brightness(1.08); }
+        .d-neon .inner * { stroke: var(--wtc-c); opacity: .5; }
+        .d-neon .gloss { opacity: .1; }
+        .d-neon .vessel::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -10px; height: 14px; background: radial-gradient(closest-side, ${cm(55)}, transparent); filter: blur(3px); pointer-events: none; }
+        ha-card.lt.d-neon { box-shadow: 0 2px 10px ${cm(25)}, inset 0 0 18px ${cm(8)}; }
+        .lt.d-neon svg { filter: none; animation: none; }
+        .lt.d-neon .vessel::after { display: none; }`;
+  if (d === "glass")
+    css += `
+        ha-card.d-glass { background: linear-gradient(160deg, ${cm(16, "rgba(255,255,255,.11)")} 0%, ${cm(4, "rgba(255,255,255,.02)")} 100%); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 14px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.24), inset 0 -14px 26px ${cm(12)}; backdrop-filter: blur(12px); }
+        .d-glass .glass { fill: rgba(255,255,255,.06); stroke: rgba(255,255,255,.55); stroke-width: 3.6; }
+        .d-glass .inner * { stroke: #000; opacity: .55; }
+        .d-glass .gloss { fill: url(#streak-${id}); opacity: 1; }
+        .d-glass .liquid { filter: saturate(1.15); }
+        .d-glass .vessel::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -9px; height: 12px; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); filter: blur(2px); pointer-events: none; }
+        ha-card.lt.d-glass { background: linear-gradient(160deg, ${cm(14, "rgba(255,255,255,.7)")} 0%, ${cm(4, "rgba(255,255,255,.4)")} 100%); border: 1px solid rgba(0,0,0,.1); box-shadow: 0 6px 18px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.8); }
+        .lt.d-glass .glass { fill: rgba(255,255,255,.35); stroke: rgba(0,0,0,.3); }
+        .lt.d-glass .vessel::after { background: radial-gradient(closest-side, rgba(0,0,0,.25), transparent); }`;
+  // light themes (dark text): soften the dark-theme effects
+  css += `
+        ha-card.lt .inner * { opacity: .25; }
+        ha-card.lt.d-calm { box-shadow: 0 2px 10px rgba(0,0,0,.1); }`;
+  return css;
+}
+
 class WaveTankCard extends HTMLElement {
   constructor() {
     super();
@@ -460,6 +578,10 @@ class WaveTankCard extends HTMLElement {
     cfg.tank_x = pct(cfg.tank_x, 50);
     cfg.tank_y = pct(cfg.tank_y, 50);
     cfg.tank_stretch = cfg.tank_stretch === true || cfg.tank_stretch === "true";
+    if (!DESIGNS.includes(cfg.design)) cfg.design = "";
+    cfg.glow = Math.max(0, Math.min(1, num(cfg.glow, 0.8)));
+    cfg.shine = cfg.shine !== false && cfg.shine !== "false";
+    cfg.tile = cfg.tile !== false && cfg.tile !== "false";
     cfg._tw = parseSize(cfg.tank_width);
     cfg._th = parseSize(cfg.tank_height);
     cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
@@ -480,7 +602,12 @@ class WaveTankCard extends HTMLElement {
   }
 
   set hass(hass) {
+    if (this._config?.design && hass?.themes?.darkMode !== this._dm) this._themeDirty = true;
     this._hass = hass;
+    if (this._themeDirty) {
+      this._themeDirty = false;
+      this._syncTheme();
+    }
     this._update();
   }
 
@@ -505,6 +632,7 @@ class WaveTankCard extends HTMLElement {
 
   connectedCallback() {
     this._connected = true;
+    this._syncTheme();
     if (!this._io && "IntersectionObserver" in window) {
       this._io = new IntersectionObserver((entries) => {
         this._visible = entries.some((e) => e.isIntersecting);
@@ -607,6 +735,7 @@ class WaveTankCard extends HTMLElement {
            <stop class="stop-bottom" offset="1" stop-opacity="1"/>
          </linearGradient>`;
 
+    const fx = c.design ? designFx(c, s, id) : null;
     const extrasIn = c.extras.length > 0 && c.extras_position === "inside";
     const extrasFree = c.extras.length > 0 && c.extras_position === "custom";
     const valueIn = c.show_value && c.value_position === "inside";
@@ -745,26 +874,29 @@ class WaveTankCard extends HTMLElement {
           .bubble.css { display: none; }
           .level { transition: none; }
         }
+        ${fx ? designCss(c, id) : ""}
       </style>
-      <ha-card>
+      <ha-card${fx ? ` class="d-${c.design}${c.tile ? "" : " notile"}"` : ""}>
         ${c.show_name ? `<div class="name"></div>` : ""}
         <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""} ${c._layout ? "layout" : ""} ${c.tank_stretch ? "stretch" : ""}">
           <div class="tank">
           <svg viewBox="-4 -4 ${s.w + 8} ${s.h + 8}" preserveAspectRatio="${c.tank_stretch ? "none" : "xMidYMid meet"}" role="img">
             <defs>
               <clipPath id="clip-${id}">${s.clip}</clipPath>
-              ${defs}
+              ${defs}${fx ? fx.defs : ""}
             </defs>
             <g class="glass">${s.outline}</g>
             <g clip-path="url(#clip-${id})" class="liquid">
               <g class="level">
                 ${waves}
+                ${fx ? fx.level : ""}
                 ${bubbles}
               </g>
             </g>
             <g class="gloss" clip-path="url(#clip-${id})">
               ${s.gloss ? s.gloss(s.w, s.h) : `<rect x="${s.w * 0.14}" y="0" width="${s.w * 0.08}" height="${s.h}" rx="${s.w * 0.04}"/>`}
             </g>
+            ${fx ? fx.top : ""}
           </svg>
           ${valueIn || extrasIn ? `<div class="label">${valueIn ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
           </div>
@@ -995,6 +1127,7 @@ class WaveTankCard extends HTMLElement {
 
   _applyColor(color) {
     const e = this._els;
+    if (this._config.design) this.style.setProperty("--wtc-c", color);
     if (this._config.wave_style === "classic") {
       for (const el of [e.stopTop, e.stopBottom]) el.style.stopColor = color;
       e.back.style.fill = color;
@@ -1095,6 +1228,7 @@ class WaveTankCard extends HTMLElement {
     const pct = available ? Math.min(1, Math.max(0, (value - c.min) / (c.max - c.min))) : 0;
 
     this._els.card.classList.toggle("unavailable", !available);
+    this._syncTheme();
     if (this._els.name) this._els.name.textContent = c.name ?? stateObj?.attributes?.friendly_name ?? c.entity ?? "";
 
     const color = this._colorFor(value);
@@ -1120,10 +1254,26 @@ class WaveTankCard extends HTMLElement {
           sub = pctStr;
         } else main = valueStr;
       }
-      this._els.value.textContent = main;
+      if (c.design && stateObj && available && c.display !== "percent") {
+        // design: number big, unit small
+        const m_ = main.match(/^(\S+)\s+(.*)$/);
+        this._els.value.innerHTML = m_ ? `${escapeHtml(m_[1])}<small>${escapeHtml(m_[2])}</small>` : escapeHtml(main);
+      } else this._els.value.textContent = main;
       this._els.sub.textContent = sub;
       this._els.sub.style.display = sub ? "" : "none";
     }
+  }
+
+  _syncTheme() {
+    if (!this._config?.design || !this._els || !this.isConnected) return;
+    this._dm = this._hass?.themes?.darkMode;
+    this._els.card.classList.toggle("lt", this._isLight());
+  }
+
+  /** True when the theme's text colour is dark, i.e. a light theme (designs are made for dark ones and soften themselves). */
+  _isLight() {
+    const m = getComputedStyle(this._els.card).color.match(/\d+(\.\d+)?/g);
+    return !!m && m.length >= 3 && 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2] < 128;
   }
 
   _format(value, decimals) {
@@ -1247,6 +1397,23 @@ class WaveTankCardEditor extends HTMLElement {
         ? [
             { name: "tank_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
             { name: "tank_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+          ]
+        : []),
+      {
+        name: "design",
+        selector: { select: { mode: "dropdown", options: ["none", ...DESIGNS].map((v) => ({ value: v, label: L(v) })) } },
+      },
+      ...(this._config.design && this._config.design !== "none"
+        ? [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                ...(this._config.design === "neon" ? [{ name: "glow", selector: { number: { min: 0, max: 1, step: 0.1, mode: "slider" } } }] : []),
+                { name: "shine", selector: { boolean: {} } },
+                { name: "tile", selector: { boolean: {} } },
+              ],
+            },
           ]
         : []),
       {
@@ -1406,6 +1573,7 @@ class WaveTankCardEditor extends HTMLElement {
           if (this._config.color !== undefined) next.color = this._config.color;
           else delete next.color;
           for (const k of Object.keys(next)) if (next[k] === "" || next[k] === undefined) delete next[k];
+          if (next.design === "none") delete next.design;
           this._fire(next);
         });
         formHost.appendChild(this._form);
@@ -1416,7 +1584,7 @@ class WaveTankCardEditor extends HTMLElement {
       if (this._config.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
       if (this._config.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
       if (this._config.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
-      this._form.data = { ...DEFAULTS, ...free, ...this._config };
+      this._form.data = { ...DEFAULTS, design: "none", ...free, ...this._config };
     }
 
     this.shadowRoot.querySelector(".color-title").textContent = L("color");

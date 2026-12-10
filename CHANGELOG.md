@@ -2,6 +2,18 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.5.0
+
+- New option `design: calm | neon | glass` gives the container a dashboard look: card background, border and glow are derived automatically from the liquid color (also with color thresholds and `color_by`), the number is shown big with a small unit, and light effects (rays, caustics, rim light, inner shadow) are added.
+  - `calm`: subtle tinted card and depth gradient.
+  - `neon`: glowing liquid with a softly breathing glow and glowing bubbles.
+  - `glass`: glass 3D with inner shadow, gloss streak, cylindrical shading and a shadow below.
+- Helper options: `glow` (0–1, neon), `shine` (light effects on/off), `tile` (`false` = transparent card, e.g. inside your own tile).
+- Works with all shapes (incl. `horizontal` / `horizontal_dished`), all wave styles, extras and the free layout options. Designed for dark themes; in light themes the effects soften automatically. Respects `prefers-reduced-motion`; `glow: 0` turns the glow animation off on weak devices.
+- Visual editor: "Design" dropdown (German/English); glow, light effects and card tint appear only when a design is selected.
+- Example `examples/design.yaml`, new preview images, demo with design selector.
+- Without `design` nothing changes: existing configurations render exactly as before.
+
 ## 0.4.0
 
 - New shape `horizontal_dished`: horizontal tank with dished (torispherical, DIN 28011 "Klöpperboden") ends, as used for many underground oil, rainwater and LPG tanks. Same legs, gloss, wave styles and bubbles as `horizontal`.

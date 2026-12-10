@@ -1,0 +1,14 @@
+# Design styles / Design-Stile (calm | neon | glass), meant for dark themes / für dunkle Themes gedacht
+type: custom:wave-tank-card
+entity: sensor.solar_forecast_today
+name: Solar
+color: "#f5a300"        # card background, border and glow are derived from this color
+design: neon            # calm | neon | glass  (leave out = classic look / weglassen = klassischer Look)
+glow: 0.8               # 0 to 1, glow strength (neon only)
+shine: true             # light rays, caustics, rim light
+tile: true              # false = transparent card (e.g. inside your own tile)
+min: 0
+max: 8
+decimals: 1
+wave_style: realistic
+height: 170

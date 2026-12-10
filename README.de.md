@@ -21,6 +21,13 @@ Zusatzwerte als Chips, Werte neben dem Behälter und frei positionierte Werte:
   <img src="docs/extras-light.png" alt="Wave Tank Card mit Zusatzwerten (Temperatur, Leitwert, pH), Werten neben dem Behälter und frei positionierten Werten">
 </picture>
 
+Design-Stile `calm`, `neon` und `glass` (für dunkle Dashboards, Farben aus der Flüssigkeitsfarbe abgeleitet):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/designs-dark.png">
+  <img src="docs/designs-light.png" alt="Wave Tank Card ohne Design und mit den Designs calm, neon und glass">
+</picture>
+
 Realistische Wellen und aufsteigende Blasen:
 
 <img src="docs/waves.gif" alt="Animierte Wellen und aufsteigende Blasen" width="600">
@@ -36,6 +43,7 @@ Realistische Wellen und aufsteigende Blasen:
 - Anzeige von Wert, Prozent oder beidem, im, unter oder neben dem Behälter oder frei auf der Karte (`value_position: custom`)
 - Freie Behältergröße (px oder %) und Position (links / Mitte / rechts, oben / Mitte / unten oder frei X/Y); standardmäßig automatisch
 - Beliebig viele Zusatzwerte anderer Sensoren als kleine Chips (z. B. Wassertemperatur, Leitwert, pH, Druck); einer davon kann die Flüssigkeitsfarbe steuern
+- Optionale Dashboard-Designs `calm`, `neon` und `glass`: getönte Kachel, Leuchten, Lichteffekte, alles aus der Flüssigkeitsfarbe abgeleitet
 - Visueller Editor im Dashboard (deutsche und englische Beschriftung)
 - Helles und dunkles Theme, beachtet `prefers-reduced-motion`
 - Funktioniert in Masonry- und Abschnitts-Dashboards
@@ -86,6 +94,10 @@ entity: sensor.wassertank_fuellstand
 | `color` | Text | `#2196f3` | Flüssigkeitsfarbe, jede CSS-Farbe inkl. `var(--primary-color)` |
 | `thresholds` | Liste | – | Farbschwellen, siehe unten |
 | `wave_style` | Text | `classic` | `classic` (einfache Wellen), `realistic` (Tiefenverlauf, Oberflächenglanz, weiche unregelmäßige Wellen und Blasen, Bild für Bild gezeichnet), `realistic-performance` (gleiche Optik, aber reine CSS-Animation, schont ältere Tablets / Wandpanels) |
+| `design` | Text | – | Dashboard-Look: `calm`, `neon` oder `glass`; leer = klassischer Look, siehe [Designs](#designs) |
+| `glow` | Zahl | `0.8` | `0`–`1`, Stärke des Leuchtens (nur `neon`) |
+| `shine` | Wahr/Falsch | `true` | Lichteffekte: Strahlen, Reflexe, Glanzkante (nur mit Design) |
+| `tile` | Wahr/Falsch | `true` | Kartenhintergrund und Rand aus der Flüssigkeitsfarbe tönen; `false` = transparente Karte (nur mit Design) |
 | `wave_speed` | Zahl | `1` | `0` = ruhig, `1` = normal, `2` = doppelt so schnell |
 | `wave_height` | Zahl | `6` | Wellenhöhe, `0`–`20` |
 | `height` | Zahl | `200` | Höhe des Behälterbereichs in px |
@@ -250,6 +262,30 @@ So wird gerechnet:
 - Volumen bei einer Füllhöhe = gerader Teil (Kreisabschnitt × Länge) + 2 × Bodenanteil. Der Bodenanteil wird numerisch entlang der Achse integriert (Kreisabschnitt jeder Bodenscheibe), die Kurve dann per Bisektion umgekehrt.
 - Kontrollen: voller Tank = 100 %, halbe Höhe = 50 % (Symmetrie), leer = 0 %. Ein Boden fasst 0,0990 D³ (Literatur ≈ 0,1 D³). Beispiel 2500 × 4000 mm: Bodenhöhe 484 mm, gerader Teil 3031 mm, gesamt 17,97 m³; bei 10 % Höhe sind 4,8 % des Volumens drin (reiner Zylinder: 5,2 %), bei 25 % Höhe 18,9 %, 20 % Volumen stehen bei 26 % der Höhe.
 - Echte Tanks weichen je nach Hersteller etwas ab (andere Bodenformen wie Korbbogen- oder Halbkugelböden, Wandstärke, Sensorposition). Die Anzeige ist deshalb eine gute Näherung, keine geeichte Peiltabelle. Die Zeichnung ist schematisch und ändert sich nicht mit L/D.
+
+### Designs
+
+`design` gibt der Karte einen Dashboard-Look. Alles wird aus der Flüssigkeitsfarbe abgeleitet, du wählst also nur `color` (Schwellen und `color_by` funktionieren wie bisher): Kartenhintergrund und Rand werden getönt, die Zahl wird groß mit kleiner Einheit gezeigt, dazu kommen Lichteffekte.
+
+| `design` | Aussehen |
+| --- | --- |
+| `calm` | Dezent: getönte Karte, Tiefenverlauf in der Flüssigkeit. Gut, wenn viele Tanks nebeneinander stehen. |
+| `neon` | Leuchtende Flüssigkeit mit leicht atmendem Glow, Lichtstrahlen und leuchtenden Blasen. |
+| `glass` | Glas 3D: Innenschatten, Glanzkante, zylindrische Schattierung, Schatten unter dem Tank. Am schönsten auf einem Hintergrund, der durchscheint. |
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.solar_prognose_heute
+color: "#f5a300"
+design: neon
+glow: 0.8        # 0 bis 1 (neon)
+shine: true      # Strahlen, Reflexe, Glanzkante
+tile: true       # false = transparente Karte, z. B. in einer eigenen Kachel
+```
+
+- Funktioniert mit allen Formen, Wellen-Stilen, Zusatzwerten und den freien Layout-Optionen. Ohne `design` sieht die Karte exakt aus wie bisher.
+- Für dunkle Themes gedacht. In hellen Themes werden die Effekte automatisch dezenter (dort passt `calm` gut).
+- Beachtet `prefers-reduced-motion`. Auf schwachen Wandtablets `glow: 0` (schaltet die Leucht-Animation ab) oder `shine: false` setzen.
 
 ### Theme-Anpassung
 

@@ -21,6 +21,13 @@ Extra sensor values as chips, values next to the container, and freely positione
   <img src="docs/extras-light.png" alt="Wave Tank Card with extra values (temperature, conductivity, pH), values beside the container and freely positioned values">
 </picture>
 
+Design styles `calm`, `neon` and `glass` (made for dark dashboards, colors derived from the liquid color):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/designs-dark.png">
+  <img src="docs/designs-light.png" alt="Wave Tank Card without design and with the designs calm, neon and glass">
+</picture>
+
 Realistic waves and rising bubbles:
 
 <img src="docs/waves.gif" alt="Animated waves and rising bubbles" width="600">
@@ -36,6 +43,7 @@ Realistic waves and rising bubbles:
 - Show the value, the percentage, or both, inside, below or next to the container, or anywhere on the card (`value_position: custom`)
 - Free container size (px or %) and position (left / center / right, top / middle / bottom, or free X/Y); automatic by default
 - Any number of additional values from other sensors as small chips (e.g. water temperature, conductivity, pH, pressure); one of them can drive the liquid color
+- Optional dashboard designs `calm`, `neon` and `glass`: tinted card, glow, light effects, all derived from the liquid color
 - Visual editor in the dashboard UI (German and English labels)
 - Light and dark themes, respects `prefers-reduced-motion`
 - Works in masonry and sections dashboards
@@ -86,6 +94,10 @@ entity: sensor.water_tank_level
 | `color` | string | `#2196f3` | Liquid color, any CSS color incl. `var(--primary-color)` |
 | `thresholds` | list | – | Color thresholds, see below |
 | `wave_style` | string | `classic` | `classic` (simple waves), `realistic` (depth gradient, surface sheen, smooth irregular waves and bubbles, drawn frame by frame), `realistic-performance` (same look, but CSS-only animation, lighter on old tablets / wall panels) |
+| `design` | string | – | Dashboard look: `calm`, `neon` or `glass`; empty = classic look, see [Designs](#designs) |
+| `glow` | number | `0.8` | `0`–`1`, glow strength (only `neon`) |
+| `shine` | boolean | `true` | Light effects: rays, caustics, rim light (only with a design) |
+| `tile` | boolean | `true` | Tint card background and border from the liquid color; `false` = transparent card (only with a design) |
 | `wave_speed` | number | `1` | `0` = still, `1` = normal, `2` = twice as fast |
 | `wave_height` | number | `6` | Wave amplitude, `0`–`20` |
 | `height` | number | `200` | Height of the container area in px |
@@ -247,6 +259,30 @@ How it is calculated:
 - Volume at a level = straight part (circular segment × length) + 2 × head part. The head part is integrated numerically along the axis (circular segment of each head slice); the resulting curve is inverted by bisection.
 - Checks: full tank = 100 %, half height = 50 % (symmetry), empty = 0 %. One head holds 0.0990 D³ (literature ≈ 0.1 D³). Example 2500 × 4000 mm: head depth 484 mm, straight part 3031 mm, 17.97 m³ in total; 10 % of the height holds 4.8 % of the volume (plain cylinder: 5.2 %), 25 % height holds 18.9 %, 20 % volume stands at 26 % of the height.
 - Real tanks differ slightly depending on the manufacturer (other head shapes such as semi-elliptical heads, wall thickness, sensor position), so the display is a close approximation, not a calibrated tank chart. The drawing is schematic and does not change with L/D.
+
+### Designs
+
+`design` gives the card a dashboard look. Everything is derived from the liquid color, so you only choose `color` (thresholds and `color_by` work as before): the card background and border are tinted, the number is shown big with a small unit, and extra light effects are added.
+
+| `design` | Look |
+| --- | --- |
+| `calm` | Subtle: tinted card, depth gradient in the liquid. Best when many tanks stand next to each other. |
+| `neon` | Glowing liquid with a softly breathing glow, light rays and glowing bubbles. |
+| `glass` | Glass 3D: inner shadow, gloss streak, cylindrical shading, shadow below. Looks best on a background that shows through. |
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.solar_forecast_today
+color: "#f5a300"
+design: neon
+glow: 0.8        # 0 to 1 (neon)
+shine: true      # rays, caustics, rim light
+tile: true       # false = transparent card, e.g. inside your own tile
+```
+
+- Works with all shapes, wave styles, additional values and the free layout options. Without `design` the card looks exactly as before.
+- Made for dark themes. In light themes the effects soften automatically (`calm` is a good choice there).
+- Respects `prefers-reduced-motion`. On weak wall tablets set `glow: 0` (turns the glow animation off) or `shine: false`.
 
 ### Theming
 
