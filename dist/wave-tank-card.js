@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.2";
+const CARD_VERSION = "0.6.3";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -1821,8 +1821,18 @@ class FormBox {
     this.data = { ...data };
     if (this.el) {
       this.el.hass = hass;
-      this.el.schema = schema;
-      this.el.data = this.data;
+      // Home Assistant echoes every change back as setConfig: do not rebuild a form that did not change
+      // (rebuilding collapses its height for a moment, which upsets the card editor dialog).
+      const ssig = JSON.stringify(schema);
+      if (ssig !== this._ssig) {
+        this._ssig = ssig;
+        this.el.schema = schema;
+      }
+      const dsig = JSON.stringify(data);
+      if (dsig !== this._dsig) {
+        this._dsig = dsig;
+        this.el.data = this.data;
+      }
       return;
     }
     // fallback: flat list of plain inputs
@@ -1885,6 +1895,8 @@ class WaveTankCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
+    // our own change coming back from Home Assistant: nothing to rebuild
+    if (this._rendered && JSON.stringify(config) === JSON.stringify(this._config)) return;
     this._config = { ...config };
     for (const f of FEATURES) if (this._on[f] === undefined) this._on[f] = this._has(f);
     this._render();
@@ -2431,6 +2443,7 @@ class WaveTankCardEditor extends HTMLElement {
     this._renderThresholds();
     this._renderExtras();
     this._renderMarkers();
+    this._rendered = true;
   }
 
   /** Remember the scroll position of every scrollable ancestor; the returned function restores it
@@ -2790,6 +2803,8 @@ class WaveTankCardEditor extends HTMLElement {
   _fire(config) {
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+    // Home Assistant sends the same config back through setConfig, which is ignored (see there): refresh here instead
+    if (this._rendered) this._render();
   }
 }
 
