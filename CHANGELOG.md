@@ -2,6 +2,10 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.6.4
+
+- Visual editor: fixes the grey / cut-off card editor dialog in Home Assistant. The invisible checkboxes behind the feature switches were positioned absolutely without a positioned parent, so they escaped the editor's scroll area and made the whole dialog scrollable far beyond its content (the more switches were on, the longer). They are now confined to their switch, and the editor itself is a positioned block.
+
 ## 0.6.3
 
 - Visual editor: fewer re-renders. Home Assistant sends every change back to the editor; the editor now ignores that echo and only updates a form's schema when it really changed, so switching features on or off no longer rebuilds all forms (this made the card editor dialog collapse / show a grey area in Home Assistant). The 0.6.2 scroll fix stays.

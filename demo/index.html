@@ -78,7 +78,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.3";
+const CARD_VERSION = "0.6.4";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -2374,6 +2374,7 @@ class WaveTankCardEditor extends HTMLElement {
         `<div class="feat" data-f="${f}"><label class="sw"><input type="checkbox" data-f="${f}"><span class="track"></span><span class="ft"></span></label><div class="body" hidden>${inner}</div></div>`;
       this.shadowRoot.innerHTML = `
         <style>
+          :host { display: block; position: relative; }
           .th-title { font-weight: 500; margin: 20px 0 4px; }
           .hint { font-size: 0.85em; color: var(--secondary-text-color); margin-bottom: 8px; }
           .row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
@@ -2402,8 +2403,8 @@ class WaveTankCardEditor extends HTMLElement {
           .feat { border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); margin-top: 14px; padding-top: 10px; }
           .feat .body { padding-top: 10px; }
           .feat .body[hidden], details:not([open]) > .adv-body { display: none; }
-          .sw { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; user-select: none; }
-          .sw input { position: absolute; opacity: 0; pointer-events: none; }
+          .sw { position: relative; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; user-select: none; }
+          .sw input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
           .sw .track { flex: none; width: 36px; height: 20px; border-radius: 10px; background: var(--disabled-text-color, #9e9e9e); position: relative; transition: background .15s; }
           .sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); transition: left .15s; }
           .sw input:checked + .track { background: var(--primary-color, #03a9f4); }
