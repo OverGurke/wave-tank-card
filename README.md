@@ -9,7 +9,21 @@
 
 An animated liquid level card for Home Assistant. A container (tank, cylinder, round or bottle) fills up according to a sensor value, and the surface moves with gentle waves.
 
-![Preview](docs/preview-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
+  <img src="docs/preview-light.png" alt="Wave Tank Card: tank, horizontal cylinder filled by volume, round and bottle shapes">
+</picture>
+
+Extra sensor values as chips, values next to the container, and freely positioned values:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/extras-dark.png">
+  <img src="docs/extras-light.png" alt="Wave Tank Card with extra values (temperature, conductivity, pH), values beside the container and freely positioned values">
+</picture>
+
+Realistic waves and rising bubbles:
+
+<img src="docs/waves.gif" alt="Animated waves and rising bubbles" width="600">
 
 ## Features
 

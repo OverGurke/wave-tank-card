@@ -9,7 +9,21 @@
 
 Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylinder, rund oder Flasche) füllt sich passend zu einem Sensorwert, und die Oberfläche bewegt sich in sanften Wellen.
 
-![Vorschau](docs/preview-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
+  <img src="docs/preview-light.png" alt="Wave Tank Card: Tank, liegender Zylinder nach Volumen, runde Form und Flasche">
+</picture>
+
+Zusatzwerte als Chips, Werte neben dem Behälter und frei positionierte Werte:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/extras-dark.png">
+  <img src="docs/extras-light.png" alt="Wave Tank Card mit Zusatzwerten (Temperatur, Leitwert, pH), Werten neben dem Behälter und frei positionierten Werten">
+</picture>
+
+Realistische Wellen und aufsteigende Blasen:
+
+<img src="docs/waves.gif" alt="Animierte Wellen und aufsteigende Blasen" width="600">
 
 ## Funktionen
 
