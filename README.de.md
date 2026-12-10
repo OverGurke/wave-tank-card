@@ -1,5 +1,10 @@
 # Wave Tank Card
 
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories)
+[![Downloads](https://img.shields.io/github/downloads/OverGurke/wave-tank-card/total?style=for-the-badge&label=Downloads&color=44cc11)](https://github.com/OverGurke/wave-tank-card/releases)
+[![Release](https://img.shields.io/github/v/release/OverGurke/wave-tank-card?style=for-the-badge&label=Release&color=orange)](https://github.com/OverGurke/wave-tank-card/releases/latest)
+[![Validate](https://img.shields.io/github/actions/workflow/status/OverGurke/wave-tank-card/validate.yml?style=for-the-badge&label=Validate)](https://github.com/OverGurke/wave-tank-card/actions/workflows/validate.yml)
+
 **🇬🇧 [English README](README.md)**
 
 Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylinder, rund oder Flasche) füllt sich passend zu einem Sensorwert, und die Oberfläche bewegt sich in sanften Wellen.
