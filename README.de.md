@@ -340,6 +340,23 @@ alert:
 
 Die Grenzen werden als gestrichelte Linien mit kleiner Beschriftung (`⚠ 20`) im Behälter gezeichnet, so siehst du, bei welchem Füllstand der Alarm auslöst. Liegt der Wert außerhalb der Grenzen, bekommt die Karte einen pulsierenden Rand und ein Warnsymbol. Funktioniert mit allen Designs; mit `prefers-reduced-motion` bleibt der Rand ohne Pulsieren an. Im visuellen Editor zeigt eine Statuszeile die Grenzen, den aktuellen Wert und ob der Alarm gerade aktiv ist. Den Alarm schaltest du ab, indem du beide Grenzen leerst.
 
+### Werte aus Entitäten
+
+`min`, `max`, `alert.below` und `alert.above` nehmen wahlweise eine feste Zahl oder eine Entität (optional mit `attribute`). Praktisch für Werte aus Automationen, `input_number`-Helfern oder Regelkreisen. Markierungen (`entity`, `attribute`) funktionierten schon so, z. B. für eine Soll-Linie.
+
+```yaml
+min: 0
+max:
+  entity: input_number.tank_kapazitaet
+alert:
+  below:
+    entity: sensor.alarmgrenze
+    attribute: value      # optional
+  above: 95               # Zahlen und Entitäten lassen sich mischen
+```
+
+Die Karte folgt der Entität live; ist sie nicht verfügbar, bleibt der letzte bekannte Wert. Im visuellen Editor hat jedes dieser Felder einen Schalter „Zahl / Entität“. Einfache Zahlen funktionieren wie bisher.
+
 ### Skala
 
 ```yaml

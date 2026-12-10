@@ -33,13 +33,14 @@
 <body>
 <header>
   <h1>Wave Tank Card</h1>
-  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.6.0 / new in 0.6.0: <code>markers</code> (Linien bei Werten), <code>scale</code> (Skala), <code>alert</code> (Alarm), <code>trend</code> (Verlauf-Trend), Editor mit Schaltern je Funktion. 0.5.0: <code>design: calm | neon | glass</code> (Auswahl unten; für dunkle Themes gedacht, im Dark Mode ansehen). 0.4.0: liegender Tank mit Klöpperboden (<code>horizontal_dished</code>). 0.3.0: Größe und Position des Behälters frei wählbar.</p>
+  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.6.1 / new in 0.6.1: <code>min</code>, <code>max</code>, <code>alert.below</code> und <code>alert.above</code> wahlweise als Zahl oder Entität (Schieberegler „Alarmgrenze“). 0.6.0: <code>markers</code> (Linien bei Werten), <code>scale</code> (Skala), <code>alert</code> (Alarm), <code>trend</code> (Verlauf-Trend), Editor mit Schaltern je Funktion. 0.5.0: <code>design: calm | neon | glass</code> (Auswahl unten; für dunkle Themes gedacht, im Dark Mode ansehen). 0.4.0: liegender Tank mit Klöpperboden (<code>horizontal_dished</code>). 0.3.0: Größe und Position des Behälters frei wählbar.</p>
 </header>
 <div class="controls">
   <label>Wassertank <input type="range" id="s_water" min="0" max="5000" step="10" value="3200"> <span id="v_water"></span></label>
   <label>Heizöl <input type="range" id="s_oil" min="0" max="100" step="1" value="18"> <span id="v_oil"></span></label>
   <label>Zisterne <input type="range" id="s_cistern" min="0" max="100" step="1" value="64"> <span id="v_cistern"></span></label>
   <label>Temperatur <input type="range" id="s_temp" min="15" max="35" step="0.1" value="24.5"> <span id="v_temp"></span></label>
+  <label>Alarmgrenze <input type="range" id="s_limit" min="0" max="60" step="1" value="25"> <span id="v_limit"></span></label>
   <label>Leitwert <input type="range" id="s_ec" min="100" max="2000" step="5" value="845"> <span id="v_ec"></span></label>
   <label>Wellen-Stil / wave style
     <select id="style">
@@ -77,7 +78,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.0";
+const CARD_VERSION = "0.6.1";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -2764,6 +2765,8 @@ const states = {
   "sensor.regentonne": { entity_id: "sensor.regentonne", state: "72", attributes: { friendly_name: "Regentonne", unit_of_measurement: "%" } },
   "sensor.heizoel_leer": { entity_id: "sensor.heizoel_leer", state: "12", attributes: { friendly_name: "Heizöl (fast leer)", unit_of_measurement: "%" } },
   "sensor.sollwert": { entity_id: "sensor.sollwert", state: "4100", attributes: { friendly_name: "Sollwert", unit_of_measurement: "L" } },
+  "sensor.tank_max": { entity_id: "sensor.tank_max", state: "3000", attributes: { friendly_name: "Tank max", unit_of_measurement: "L" } },
+  "sensor.alarm_grenze": { entity_id: "sensor.alarm_grenze", state: "25", attributes: { friendly_name: "Alarmgrenze", unit_of_measurement: "%" } },
   "sensor.offline": { entity_id: "sensor.offline", state: "unavailable", attributes: { friendly_name: "Pool (offline)" } },
 };
 // simulated history for the trend: the value at the start of the period was 7 % lower
@@ -2818,6 +2821,8 @@ const configs = [
   { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Skala in Prozent, Strich alle 10", shape: "cylinder", min: 0, max: 5000, decimals: 0, scale: { unit: "percent", step: 10, side: "left" } },
   { type: "custom:wave-tank-card", entity: "sensor.heizoel_leer", name: "Neu: Alarm unter 20 % (Grenze als Linie)", shape: "cylinder", color: "#8d6e63", display: "percent", alert: { below: 20 } },
   { type: "custom:wave-tank-card", entity: "sensor.heizoel_leer", name: "Alarm + Neon", design: "neon", color: "#00d0e8", display: "percent", alert: { below: 20, color: "#ff9800" } },
+  { type: "custom:wave-tank-card", entity: "sensor.heizoel", name: "Neu: Alarmgrenze aus Entität", shape: "cylinder", color: "#8d6e63", display: "percent", alert: { below: { entity: "sensor.alarm_grenze" } } },
+  { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Max aus Entität", shape: "tank", min: 0, max: { entity: "sensor.tank_max" }, decimals: 0, scale: { unit: "value" } },
   { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Trend 24 h", shape: "round", min: 0, max: 5000, decimals: 0, display: "both", trend: "24h" },
   { type: "custom:wave-tank-card", entity: "sensor.zisterne", name: "Glass: Skala + Trend", design: "glass", color: "#f5a300", display: "percent", scale: true, trend: { period: "7d", unit: "percent" } },
   { type: "custom:wave-tank-card", entity: "sensor.offline", shape: "tank" },
@@ -2872,9 +2877,10 @@ function push() {
   document.getElementById("v_oil").textContent = states["sensor.heizoel"].state + " %";
   document.getElementById("v_cistern").textContent = states["sensor.zisterne"].state + " %";
   document.getElementById("v_temp").textContent = states["sensor.temperatur"].state.replace(".", ",") + " °C";
+  document.getElementById("v_limit").textContent = states["sensor.alarm_grenze"].state + " %";
   document.getElementById("v_ec").textContent = states["sensor.leitwert"].state + " µS/cm";
 }
-for (const [id, ent] of [["s_water", "sensor.wassertank"], ["s_oil", "sensor.heizoel"], ["s_cistern", "sensor.zisterne"], ["s_temp", "sensor.temperatur"], ["s_ec", "sensor.leitwert"]]) {
+for (const [id, ent] of [["s_water", "sensor.wassertank"], ["s_oil", "sensor.heizoel"], ["s_cistern", "sensor.zisterne"], ["s_temp", "sensor.temperatur"], ["s_ec", "sensor.leitwert"], ["s_limit", "sensor.alarm_grenze"]]) {
   const el = document.getElementById(id);
   el.addEventListener("input", () => { document.getElementById("auto").checked = false; states[ent] = { ...states[ent], state: el.value }; push(); });
 }

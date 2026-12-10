@@ -2,6 +2,13 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.6.1
+
+- `min`, `max`, `alert.below` and `alert.above` can now be a fixed number **or an entity** (optionally with an `attribute`): `max: {entity: input_number.tank_size}`, `alert: {below: {entity: sensor.alarm_limit, attribute: value}}`. Useful for values from automations, `input_number` helpers or control loops. The card follows the entity live; while it is unavailable the last known value is kept. Markers (`target` / `min` / `max` lines) already supported entities.
+- Visual editor: each of these fields has a "Number / Entity" switch; the entity and attribute pickers only appear in entity mode.
+- Existing configurations are unchanged (plain numbers work exactly as before).
+- Docs: README (en/de) section "Values from entities", example `entity-limits.yaml`, demo extended.
+
 ## 0.6.0
 
 - New `markers`: dashed, solid or dotted lines at a fixed `value`, a `percent` of the range, or following a second sensor (`entity`, optional `attribute`), each with `label` and `color`. Inside the container, label next to the line, works in all shapes; with `by_volume` the lines follow the volume mapping like the level.

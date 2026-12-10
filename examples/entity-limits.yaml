@@ -1,0 +1,16 @@
+# Limits from entities / Grenzen aus Entitäten
+type: custom:wave-tank-card
+entity: sensor.heating_oil_level
+name: Heating oil
+shape: cylinder
+color: "#8d6e63"
+min: 0
+max:
+  entity: input_number.tank_capacity      # max from a helper / Max aus einem Helfer
+alert:
+  below:
+    entity: sensor.alarm_limit            # alarm limit from an automation / Alarmgrenze aus einer Automation
+    # attribute: value                    # optional: read an attribute instead of the state
+  # above: 95                             # numbers and entities can be mixed / Zahl und Entität mischbar
+scale:
+  unit: value

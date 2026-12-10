@@ -337,6 +337,23 @@ alert:
 
 The limits are drawn as dashed lines with a small `⚠ 20` label inside the container, so you can see at which level the alert triggers. While the value is outside the limits the card has a pulsing border and a warning icon. Works with all designs; with `prefers-reduced-motion` the border stays on without pulsing. In the visual editor, a status line shows the limits, the current value and whether the alert is active right now. Clear both limits to turn the alert off.
 
+### Values from entities
+
+`min`, `max`, `alert.below` and `alert.above` accept either a fixed number or an entity (optionally with an `attribute`). Handy for values that come from automations, `input_number` helpers or control loops. Markers (`entity`, `attribute`) already worked this way, e.g. for a target line.
+
+```yaml
+min: 0
+max:
+  entity: input_number.tank_capacity
+alert:
+  below:
+    entity: sensor.alarm_limit
+    attribute: value      # optional
+  above: 95               # numbers and entities can be mixed
+```
+
+The card follows the entity live; while it is unavailable, the last known value is kept. In the visual editor each of these fields has a "Number / Entity" switch. Plain numbers work exactly as before.
+
 ### Scale
 
 ```yaml
