@@ -335,9 +335,10 @@ alert:
   percent: false   # true: Grenzen sind Prozent von min..max
   color: "#ff9800" # Standard: var(--error-color)
   icon: true       # Warnsymbol oben rechts
+  line: true       # gestrichelte Grenzlinie + Beschriftung im Behälter
 ```
 
-Liegt der Wert außerhalb der Grenzen, bekommt die Karte einen pulsierenden Rand und ein Warnsymbol. Funktioniert mit allen Designs; mit `prefers-reduced-motion` bleibt der Rand ohne Pulsieren an. Im visuellen Editor schaltest du den Alarm ab, indem du beide Grenzen leerst.
+Die Grenzen werden als gestrichelte Linien mit kleiner Beschriftung (`⚠ 20`) im Behälter gezeichnet, so siehst du, bei welchem Füllstand der Alarm auslöst. Liegt der Wert außerhalb der Grenzen, bekommt die Karte einen pulsierenden Rand und ein Warnsymbol. Funktioniert mit allen Designs; mit `prefers-reduced-motion` bleibt der Rand ohne Pulsieren an. Im visuellen Editor zeigt eine Statuszeile die Grenzen, den aktuellen Wert und ob der Alarm gerade aktiv ist. Den Alarm schaltest du ab, indem du beide Grenzen leerst.
 
 ### Skala
 
@@ -345,13 +346,14 @@ Liegt der Wert außerhalb der Grenzen, bekommt die Karte einen pulsierenden Rand
 scale: true        # 0, 25, 50, 75, 100 % des Bereichs
 # oder
 scale:
-  step: 1000       # Strich alle 1000 (Sensor-Einheit)
-  values: [0, 2500, 5000]   # alternativ feste Striche (Sensor-Einheit)
+  unit: value      # value = Messwerte (Sensor-Einheit) | percent = Prozent des Bereichs
+  step: 1000       # Strich alle 1000 (in der gewählten Einheit)
+  values: [0, 2500, 5000]   # alternativ feste Striche (in der gewählten Einheit)
   side: left       # left | right (Standard)
   numbers: true    # false = nur Striche
 ```
 
-Teilstriche und Zahlen sitzen am Innenrand des Behälters, wie bei einem Messbecher. Mit `by_volume` folgen die Striche der Volumenkurve. Ohne `step` / `values` sind die Zahlen Prozent, sonst Sensorwerte.
+Teilstriche und Zahlen sitzen am Innenrand des Behälters, wie bei einem Messbecher. Mit `by_volume` folgen die Striche der Volumenkurve. `unit: value` zeigt Messwerte in der Einheit des Sensors (ohne `step` / `values`: fünf gleichmäßige Striche von `min` bis `max`), `unit: percent` zeigt Prozent. Ohne `unit` bedeuten `step` / `values` automatisch `value`, sonst `percent`.
 
 ### Trend
 
@@ -367,7 +369,7 @@ Zeigt z. B. `▲ +3 l · 24 h` unter dem Behälter: aktueller Wert minus Wert am
 
 ### Visueller Editor
 
-Die Grundeinstellungen bleiben sichtbar. Jede Funktion (Design, Zusatzwerte, Markierungen, Alarm, Skala, Trend) hat einen kleinen Schalter; ihre Einstellungen erscheinen nur, solange der Schalter an ist, damit der Editor aufgeräumt bleibt. Der Schalter steuert nur, was der Editor zeigt: Ausschalten löscht oder deaktiviert die Einstellungen in deiner Konfiguration nicht. Die Schalter stehen automatisch auf „an“, wenn die Option schon gesetzt ist. Seltener gebrauchte Einstellungen (Attribut, Einheit, Nachkommastellen, Texte, Größe und Position, Wellen) stehen im aufklappbaren Bereich „Erweitert“.
+Die Grundeinstellungen bleiben sichtbar. Jede Funktion (Design, Zusatzwerte, Markierungen, Alarm, Skala, Trend) hat einen kleinen Schalter; ihre Einstellungen erscheinen nur, solange der Schalter an ist, damit der Editor aufgeräumt bleibt. Der Schalter steuert nur, was der Editor zeigt: Ausschalten löscht oder deaktiviert die Einstellungen in deiner Konfiguration nicht. Die Schalter stehen automatisch auf „an“, wenn die Option schon gesetzt ist. Seltener gebrauchte Einstellungen (Attribut, Einheit, Nachkommastellen, Texte, Größe und Position, Wellen) stehen im aufklappbaren Bereich „Erweitert“. Überall, wo eine Farbe eingestellt wird (Flüssigkeit, Schwellen, Markierungen, Alarm), gibt es neben dem CSS-Feld ein Farbfeld zum Auswählen.
 
 ### Theme-Anpassung
 

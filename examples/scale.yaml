@@ -4,11 +4,14 @@ entity: sensor.rain_barrel_level
 name: Rain barrel
 shape: cylinder
 color: "#26a69a"
-scale: true              # default: 0, 25, 50, 75, 100 % of the range / Standard: 0, 25, 50, 75, 100 %
-# or customised / oder angepasst:
-# scale:
-#   step: 100            # tick every 100 (sensor unit) / Strich alle 100
-#   values: [0, 250, 1000]   # explicit ticks (sensor unit) / feste Striche
-#   side: left           # left | right (default right)
-#   numbers: false       # ticks only / nur Striche
+min: 0
+max: 500
+scale:
+  unit: value            # value = measured value in the sensor unit | percent = % of the range
+                         # value = Messwert in Sensor-Einheit | percent = Prozent des Bereichs
+  # step: 100            # tick every 100 (in the chosen unit) / Strich alle 100 (in der gewählten Einheit)
+  # values: [0, 250, 500]   # explicit ticks (in the chosen unit) / feste Striche
+  # side: left           # left | right (default right)
+  # numbers: false       # ticks only / nur Striche
+# scale: true            # shorthand: 0, 25, 50, 75, 100 % / Kurzform
 # With by_volume the ticks follow the volume mapping / mit by_volume folgen die Striche dem Volumen

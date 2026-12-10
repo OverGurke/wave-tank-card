@@ -10,3 +10,4 @@ alert:
   # percent: true        # limits are percent of min..max instead of sensor units / Grenzen in Prozent
   # color: "#ff9800"     # default: var(--error-color)
   # icon: false          # hide the warning icon / Warnsymbol ausblenden
+  # line: false          # hide the dashed limit line in the container / Grenzlinie im Behälter ausblenden
