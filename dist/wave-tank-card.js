@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.1";
+const CARD_VERSION = "0.6.2";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -2376,12 +2376,18 @@ class WaveTankCardEditor extends HTMLElement {
       });
       $("add-extra").addEventListener("click", () => this._setExtras([...this._extrasList(), { entity: "" }]));
       $("add-marker").addEventListener("click", () => this._setMarkers([...this._markersList(), { percent: 50, style: "dashed" }]));
+      this.shadowRoot.querySelectorAll(".sw").forEach((lab) =>
+        // a mouse click must not focus the hidden checkbox: focusing makes the browser scroll the dialog
+        lab.addEventListener("mousedown", (ev) => ev.preventDefault())
+      );
       this.shadowRoot.querySelectorAll(".sw input").forEach((cb) =>
         cb.addEventListener("change", () => {
           const f = cb.dataset.f;
+          const keep = this._saveScroll();
           this._on[f] = cb.checked;
           if (cb.checked) this._enable(f);
           this._applyVis();
+          keep();
         })
       );
     }
@@ -2425,6 +2431,28 @@ class WaveTankCardEditor extends HTMLElement {
     this._renderThresholds();
     this._renderExtras();
     this._renderMarkers();
+  }
+
+  /** Remember the scroll position of every scrollable ancestor; the returned function restores it
+   *  (now and while Home Assistant re-renders the editor and the preview). */
+  _saveScroll() {
+    const list = [];
+    let n = this;
+    while (n) {
+      if (n.scrollTop > 0 || n.scrollLeft > 0) list.push([n, n.scrollTop, n.scrollLeft]);
+      n = n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    }
+    const doc = document.scrollingElement;
+    if (doc && doc.scrollTop > 0) list.push([doc, doc.scrollTop, doc.scrollLeft]);
+    const restore = () => list.forEach(([el, y, x]) => {
+      if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+      if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
+    });
+    return () => {
+      restore();
+      requestAnimationFrame(restore);
+      [60, 200, 500].forEach((ms) => setTimeout(restore, ms));
+    };
   }
 
   _applyVis() {

@@ -2,6 +2,10 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.6.2
+
+- Visual editor: switching a feature on or off no longer scrolls the dialog / pushes the preview up. The hidden switch is no longer focused by a mouse click (the browser scrolled to it), and the scroll position is restored while Home Assistant re-renders the editor.
+
 ## 0.6.1
 
 - `min`, `max`, `alert.below` and `alert.above` can now be a fixed number **or an entity** (optionally with an `attribute`): `max: {entity: input_number.tank_size}`, `alert: {below: {entity: sensor.alarm_limit, attribute: value}}`. Useful for values from automations, `input_number` helpers or control loops. The card follows the entity live; while it is unavailable the last known value is kept. Markers (`target` / `min` / `max` lines) already supported entities.

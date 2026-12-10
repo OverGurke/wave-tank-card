@@ -78,7 +78,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.1";
+const CARD_VERSION = "0.6.2";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -594,9 +594,34 @@ const I18N = {
   },
 };
 
+for (const [lang, [src, ent, mode, nb, en]] of Object.entries({ en: [I18N.en, " – entity", " – source", "Number", "Entity"], de: [I18N.de, " – Entität", " – Quelle", "Zahl", "Entität"] })) {
+  src.mode_number = nb;
+  src.mode_entity = en;
+  for (const f of ["min", "max", "alert_below", "alert_above"]) {
+    src[f + "_mode"] = src[f] + mode;
+    src[f + "_entity"] = src[f] + ent;
+    src[f + "_attribute"] = src.attribute;
+  }
+}
+
 const num = (v, fallback) => {
   const n = typeof v === "number" ? v : parseFloat(v);
   return Number.isFinite(n) ? n : fallback;
+};
+
+/** A limit may be a number or a reference to an entity: {entity, attribute?} (or just "sensor.x"). */
+const refOf = (v) => {
+  if (v && typeof v === "object" && !Array.isArray(v) && v.entity !== undefined) return { entity: String(v.entity || ""), attribute: v.attribute ? String(v.attribute) : undefined };
+  if (typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/i.test(v.trim())) return { entity: v.trim(), attribute: undefined };
+  return null;
+};
+/** Resolve such a limit to a number (null/fallback when the entity is unknown or not numeric). */
+const resolveNum = (v, hass, fallback) => {
+  const r = refOf(v);
+  if (!r) return num(v, fallback);
+  const so = hass && hass.states ? hass.states[r.entity] : undefined;
+  if (!so) return fallback;
+  return num(r.attribute ? so.attributes[r.attribute] : so.state, fallback);
 };
 
 const escapeHtml = (s) =>
@@ -772,9 +797,12 @@ class WaveTankCard extends HTMLElement {
       throw new Error(`Unknown wave_style "${config.wave_style}". Use: ${WAVE_STYLES.join(", ")}`);
     }
     const cfg = { ...DEFAULTS, ...config };
-    cfg.min = num(cfg.min, 0);
-    cfg.max = num(cfg.max, 100);
+    cfg._minRef = refOf(cfg.min);
+    cfg._maxRef = refOf(cfg.max);
+    cfg.min = cfg._minRef ? 0 : num(cfg.min, 0);
+    cfg.max = cfg._maxRef ? 100 : num(cfg.max, 100);
     if (cfg.max === cfg.min) cfg.max = cfg.min + 1;
+    cfg._limRefs = !!(cfg._minRef || cfg._maxRef);
     cfg.wave_speed = Math.max(0, num(cfg.wave_speed, 1));
     cfg.wave_height = Math.max(0, Math.min(30, num(cfg.wave_height, 6)));
     cfg.height = Math.max(60, num(cfg.height, 200));
@@ -800,9 +828,11 @@ class WaveTankCard extends HTMLElement {
       .filter((m) => m && typeof m === "object" && (m.entity || Number.isFinite(num(m.value, NaN)) || Number.isFinite(num(m.percent, NaN))))
       .map((m) => ({ ...m, style: MARKER_STYLES.includes(m.style) ? m.style : "dashed" }));
     const al = cfg.alert && typeof cfg.alert === "object" ? cfg.alert : null;
+    const bRef = al ? refOf(al.below) : null;
+    const aRef = al ? refOf(al.above) : null;
     cfg._alert =
-      al && (Number.isFinite(num(al.below, NaN)) || Number.isFinite(num(al.above, NaN)))
-        ? { below: num(al.below, null), above: num(al.above, null), percent: al.percent === true || al.percent === "true", color: al.color || "var(--error-color, #f44336)", icon: al.icon !== false && al.icon !== "false", line: al.line !== false && al.line !== "false" }
+      al && (bRef || aRef || Number.isFinite(num(al.below, NaN)) || Number.isFinite(num(al.above, NaN)))
+        ? { _bRef: bRef, _aRef: aRef, below: bRef ? null : num(al.below, null), above: aRef ? null : num(al.above, null), percent: al.percent === true || al.percent === "true", color: al.color || "var(--error-color, #f44336)", icon: al.icon !== false && al.icon !== "false", line: al.line !== false && al.line !== "false" }
         : null;
     const sc = cfg.scale === true ? {} : cfg.scale && typeof cfg.scale === "object" ? cfg.scale : null;
     cfg._scale = sc
@@ -823,6 +853,7 @@ class WaveTankCard extends HTMLElement {
       cfg._trend = { n, unit, ms: n * (unit === "d" ? 864e5 : unit === "h" ? 36e5 : 6e4), percent: tr.unit === "percent" };
     } else cfg._trend = null;
     this._trendState = null;
+    this._limKey = "";
     cfg._tw = parseSize(cfg.tank_width);
     cfg._th = parseSize(cfg.tank_height);
     cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
@@ -1675,6 +1706,40 @@ class WaveTankCard extends HTMLElement {
     });
   }
 
+  /** Limits that come from entities: resolve them to numbers (keeps the last good value while unavailable). */
+  _resolveRefs() {
+    const c = this._config;
+    const h = this._hass;
+    let k = "";
+    if (c._minRef || c._maxRef) {
+      if (c._minRef) {
+        const v = resolveNum(c._minRef, h, null);
+        if (v !== null) c._minLast = v;
+        c.min = c._minLast ?? 0;
+        k += `|n${v}`;
+      }
+      if (c._maxRef) {
+        const v = resolveNum(c._maxRef, h, null);
+        if (v !== null) c._maxLast = v;
+        c.max = c._maxLast ?? 100;
+        k += `|x${v}`;
+      }
+      if (c.max === c.min) c.max = c.min + 1;
+    }
+    const al = c._alert;
+    if (al && (al._bRef || al._aRef)) {
+      if (al._bRef) {
+        al.below = resolveNum(al._bRef, h, null);
+        k += `|b${al.below}`;
+      }
+      if (al._aRef) {
+        al.above = resolveNum(al._aRef, h, null);
+        k += `|a${al.above}`;
+      }
+    }
+    return k;
+  }
+
   _update() {
     if (!this._config || !this._hass || !this._els) return;
     const c = this._config;
@@ -1686,6 +1751,7 @@ class WaveTankCard extends HTMLElement {
       key += `#${this._extraRaw(e)}|${so?.attributes?.friendly_name}|${so?.attributes?.unit_of_measurement}|${so?.attributes?.icon}`;
     }
     for (const m of c._markers) if (m.entity) key += `@${this._markerRaw(m)}`;
+    key += this._resolveRefs();
     if (key === this._lastKey) return;
     const first = this._lastKey === null;
     this._lastKey = key;
@@ -1945,9 +2011,15 @@ class WaveTankCardEditor extends HTMLElement {
     if (c.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
     const f = { ...DEFAULTS, design: "none", ...free, ...c };
     for (const k of ["alert", "scale", "trend", "markers", "extras", "thresholds"]) delete f[k];
+    const lim = { min: c.min ?? DEFAULTS.min, max: c.max ?? DEFAULTS.max, alert_below: al.below, alert_above: al.above };
+    for (const [k, v] of Object.entries(lim)) {
+      const r = refOf(v);
+      f[k + "_mode"] = r ? "entity" : "number";
+      f[k] = r ? undefined : v;
+      f[k + "_entity"] = r ? r.entity : undefined;
+      f[k + "_attribute"] = r ? r.attribute : undefined;
+    }
     Object.assign(f, {
-      alert_below: al.below,
-      alert_above: al.above,
       alert_percent: al.percent === true,
       alert_line: al.line !== false,
       alert_icon: al.icon !== false,
@@ -1962,6 +2034,19 @@ class WaveTankCardEditor extends HTMLElement {
     return f;
   }
 
+  /** A limit field: "Number / Entity" switch, then the number, or the entity (+ attribute). */
+  _limitFields(field) {
+    const L = (k) => t(this._hass, k);
+    const raw = field.startsWith("alert_") ? (typeof this._config.alert === "object" && this._config.alert ? this._config.alert[field.slice(6)] : undefined) : this._config[field];
+    const r = refOf(raw);
+    const mode = { name: field + "_mode", selector: this._sel([{ value: "number", label: L("mode_number") }, { value: "entity", label: L("mode_entity") }]) };
+    if (!r) return [{ type: "grid", name: "", schema: [mode, { name: field, selector: { number: { mode: "box", step: "any" } } }] }];
+    return [
+      { type: "grid", name: "", schema: [mode, { name: field + "_entity", selector: { entity: { domain: ["sensor", "input_number", "number", "counter"] } } }] },
+      ...(r.entity ? [{ name: field + "_attribute", selector: { attribute: { entity_id: r.entity } }, context: { filter_entity: field + "_entity" } }] : []),
+    ];
+  }
+
   _sel(options, mode = "dropdown") {
     return { select: { mode, options } };
   }
@@ -1972,14 +2057,8 @@ class WaveTankCardEditor extends HTMLElement {
     return [
       { name: "entity", required: true, selector: { entity: { domain: ["sensor", "input_number", "number", "counter"] } } },
       { name: "name", selector: { text: {} } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "min", selector: { number: { mode: "box", step: "any" } } },
-          { name: "max", selector: { number: { mode: "box", step: "any" } } },
-        ],
-      },
+      ...this._limitFields("min"),
+      ...this._limitFields("max"),
       { name: "shape", selector: this._sel(Object.keys(SHAPES).map((v) => ({ value: v, label: L(v) }))) },
       ...(c.shape === "horizontal_dished"
         ? [
@@ -2033,12 +2112,12 @@ class WaveTankCardEditor extends HTMLElement {
 
   _alertSchema() {
     return [
+      ...this._limitFields("alert_below"),
+      ...this._limitFields("alert_above"),
       {
         type: "grid",
         name: "",
         schema: [
-          { name: "alert_below", selector: { number: { mode: "box", step: "any" } } },
-          { name: "alert_above", selector: { number: { mode: "box", step: "any" } } },
           { name: "alert_percent", selector: { boolean: {} } },
           { name: "alert_icon", selector: { boolean: {} } },
           { name: "alert_line", selector: { boolean: {} } },
@@ -2200,8 +2279,37 @@ class WaveTankCardEditor extends HTMLElement {
     ];
   }
 
+  /** Limit sub-fields (_mode / _entity / _attribute / number) → one config value: number, {entity, attribute} or undefined. */
+  _mergeLimits(ch) {
+    const out = {};
+    const cur = { ...this._config };
+    const al = typeof cur.alert === "object" && cur.alert ? cur.alert : {};
+    const old = { min: cur.min, max: cur.max, alert_below: al.below, alert_above: al.above };
+    for (const [k, v] of Object.entries(ch)) {
+      const m = k.match(/^(min|max|alert_below|alert_above)(_mode|_entity|_attribute)?$/);
+      if (!m) {
+        out[k] = v;
+        continue;
+      }
+      const f = m[1];
+      const base = f in out ? out[f] : old[f];
+      const r = refOf(base);
+      const empty = v === "" || v === undefined || v === null;
+      if (!m[2]) out[f] = empty ? undefined : v;
+      else if (m[2] === "_mode") out[f] = v === "entity" ? { entity: r ? r.entity : "" } : undefined;
+      else if (m[2] === "_entity") out[f] = { entity: empty ? "" : v, ...(r && r.attribute && !empty ? { attribute: r.attribute } : {}) };
+      else {
+        const o = { entity: r ? r.entity : "" };
+        if (!empty) o.attribute = v;
+        out[f] = o;
+      }
+    }
+    return out;
+  }
+
   /** A change in one of the forms (flat keys) → new config. */
   _onChange(ch) {
+    ch = this._mergeLimits(ch);
     const next = { ...this._config };
     for (const [k, v] of Object.entries(ch)) {
       const empty = v === "" || v === undefined || v === null;
@@ -2235,8 +2343,8 @@ class WaveTankCardEditor extends HTMLElement {
   _enable(f) {
     const c = this._config;
     const next = { ...c };
-    const min = num(c.min, 0);
-    const max = num(c.max, 100);
+    const min = resolveNum(c.min, this._hass, 0);
+    const max = resolveNum(c.max, this._hass, 100);
     if (f === "scale" && (c.scale === undefined || c.scale === null)) next.scale = {};
     else if (f === "trend" && (c.trend === undefined || c.trend === null)) next.trend = { period: "24h" };
     else if (f === "alert" && (c.alert === undefined || c.alert === null)) next.alert = { below: Math.round((min + (max - min) * 0.2) * 100) / 100 };
@@ -2337,18 +2445,24 @@ class WaveTankCardEditor extends HTMLElement {
       });
       $("add").addEventListener("click", () => {
         const list = [...(this._config.thresholds || [])];
-        const last = list.length ? num(list[list.length - 1].value, 0) : num(this._config.min, 0);
+        const last = list.length ? num(list[list.length - 1].value, 0) : resolveNum(this._config.min, this._hass, 0);
         list.push({ value: last + 10, color: "#ff9800" });
         this._setThresholds(list);
       });
       $("add-extra").addEventListener("click", () => this._setExtras([...this._extrasList(), { entity: "" }]));
       $("add-marker").addEventListener("click", () => this._setMarkers([...this._markersList(), { percent: 50, style: "dashed" }]));
+      this.shadowRoot.querySelectorAll(".sw").forEach((lab) =>
+        // a mouse click must not focus the hidden checkbox: focusing makes the browser scroll the dialog
+        lab.addEventListener("mousedown", (ev) => ev.preventDefault())
+      );
       this.shadowRoot.querySelectorAll(".sw input").forEach((cb) =>
         cb.addEventListener("change", () => {
           const f = cb.dataset.f;
+          const keep = this._saveScroll();
           this._on[f] = cb.checked;
           if (cb.checked) this._enable(f);
           this._applyVis();
+          keep();
         })
       );
     }
@@ -2392,6 +2506,28 @@ class WaveTankCardEditor extends HTMLElement {
     this._renderThresholds();
     this._renderExtras();
     this._renderMarkers();
+  }
+
+  /** Remember the scroll position of every scrollable ancestor; the returned function restores it
+   *  (now and while Home Assistant re-renders the editor and the preview). */
+  _saveScroll() {
+    const list = [];
+    let n = this;
+    while (n) {
+      if (n.scrollTop > 0 || n.scrollLeft > 0) list.push([n, n.scrollTop, n.scrollLeft]);
+      n = n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    }
+    const doc = document.scrollingElement;
+    if (doc && doc.scrollTop > 0) list.push([doc, doc.scrollTop, doc.scrollLeft]);
+    const restore = () => list.forEach(([el, y, x]) => {
+      if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+      if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
+    });
+    return () => {
+      restore();
+      requestAnimationFrame(restore);
+      [60, 200, 500].forEach((ms) => setTimeout(restore, ms));
+    };
   }
 
   _applyVis() {
@@ -2513,9 +2649,9 @@ class WaveTankCardEditor extends HTMLElement {
     const L = (k) => t(this._hass, k);
     const c = this._config;
     const al = c.alert && typeof c.alert === "object" ? c.alert : null;
-    const below = al ? num(al.below, null) : null;
-    const above = al ? num(al.above, null) : null;
-    if (below === null && above === null) {
+    const below = al ? resolveNum(al.below, this._hass, null) : null;
+    const above = al ? resolveNum(al.above, this._hass, null) : null;
+    if (below === null && above === null && !(al && (refOf(al.below) || refOf(al.above)))) {
       el.textContent = "";
       el.classList.remove("on");
       return;
@@ -2523,8 +2659,8 @@ class WaveTankCardEditor extends HTMLElement {
     const so = this._hass?.states?.[c.entity];
     const raw = so ? (c.attribute ? so.attributes[c.attribute] : so.state) : undefined;
     const v = num(raw, null);
-    const min = num(c.min, 0);
-    const max = num(c.max, 100);
+    const min = resolveNum(c.min, this._hass, 0);
+    const max = resolveNum(c.max, this._hass, 100);
     const pctMode = al.percent === true;
     const unit = pctMode ? "%" : c.unit ?? (c.attribute ? "" : so?.attributes?.unit_of_measurement) ?? "";
     const lang = this._hass?.locale?.language || this._hass?.language || navigator.language;
@@ -2536,7 +2672,8 @@ class WaveTankCardEditor extends HTMLElement {
       }
     };
     const u = unit ? " " + unit : "";
-    const lim = [below !== null ? `< ${fmt(below)}${u}` : "", above !== null ? `> ${fmt(above)}${u}` : ""].filter(Boolean).join(" / ");
+    const part = (x, op, ref) => (x !== null ? `${op} ${fmt(x)}${u}` : ref ? `${op} ?` : "");
+    const lim = [part(below, "<", refOf(al.below)), part(above, ">", refOf(al.above))].filter(Boolean).join(" / ");
     let text = `${L("alert_at")}: ${lim}`;
     let active = false;
     if (v === null) text += ` · ${L("alert_nodata")}`;
@@ -2570,8 +2707,8 @@ class WaveTankCardEditor extends HTMLElement {
   _patchMarker(i, ch) {
     const list = this._markersList();
     const m = { ...list[i] };
-    const min = num(this._config.min, 0);
-    const max = num(this._config.max, 100);
+    const min = resolveNum(this._config.min, this._hass, 0);
+    const max = resolveNum(this._config.max, this._hass, 100);
     for (const [k, v] of Object.entries(ch)) {
       if (k === "kind") {
         delete m.value;
@@ -2750,7 +2887,6 @@ console.info(
   "color:#fff;background:#2196f3;font-weight:700;border-radius:3px 0 0 3px",
   "color:#2196f3;background:#e3f2fd;font-weight:700;border-radius:0 3px 3px 0"
 );
-
 </script>
 <script>
 const states = {
