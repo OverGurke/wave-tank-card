@@ -351,9 +351,18 @@ const I18N = {
     alert_icon: "Show warning icon",
     alert_hint: "Pulsing border when the value is below or above a limit.",
     alert_title: "Alert",
-    scale_hint: "Tick marks and numbers inside the container. Default: 0, 25, 50, 75, 100 % of the range.",
-    scale_step: "Tick every … (sensor unit, empty = 25 %)",
-    scale_values: "Ticks at these values (comma separated, sensor unit)",
+    scale_hint: "Tick marks and numbers inside the container, as measured values (sensor unit) or in percent.",
+    scale_unit: "Scale shows",
+    unit_value: "Measured value (sensor unit)",
+    unit_percent: "Percent",
+    scale_step: "Tick every … (in the chosen unit, empty = automatic)",
+    scale_values: "Ticks at these values (comma separated, in the chosen unit)",
+    alert_line: "Show the limit as a line in the container",
+    alert_at: "Alert at",
+    alert_now: "now",
+    alert_active: "ALERT ACTIVE",
+    alert_inactive: "no alert",
+    alert_nodata: "no value yet",
     scale_numbers: "Show numbers",
     scale_side: "Side",
     trend_hint: "Shows how much the value changed over a period, from the Home Assistant history.",
@@ -478,9 +487,18 @@ const I18N = {
     alert_icon: "Warnsymbol anzeigen",
     alert_hint: "Pulsierender Rand, wenn der Wert unter oder über einer Grenze liegt.",
     alert_title: "Alarm",
-    scale_hint: "Teilstriche und Zahlen im Behälter. Standard: 0, 25, 50, 75, 100 % des Bereichs.",
-    scale_step: "Strich alle … (Sensor-Einheit, leer = 25 %)",
-    scale_values: "Striche bei diesen Werten (Komma getrennt, Sensor-Einheit)",
+    scale_hint: "Teilstriche und Zahlen im Behälter, als Messwert (Sensor-Einheit) oder in Prozent.",
+    scale_unit: "Skala zeigt",
+    unit_value: "Messwert (Sensor-Einheit)",
+    unit_percent: "Prozent",
+    scale_step: "Strich alle … (in der gewählten Einheit, leer = automatisch)",
+    scale_values: "Striche bei diesen Werten (Komma getrennt, in der gewählten Einheit)",
+    alert_line: "Grenze als Linie im Behälter zeigen",
+    alert_at: "Alarm bei",
+    alert_now: "aktuell",
+    alert_active: "ALARM AKTIV",
+    alert_inactive: "kein Alarm",
+    alert_nodata: "noch kein Wert",
     scale_numbers: "Zahlen anzeigen",
     scale_side: "Seite",
     trend_hint: "Zeigt, wie stark sich der Wert in einem Zeitraum verändert hat (aus dem Verlauf von Home Assistant).",
@@ -709,13 +727,14 @@ class WaveTankCard extends HTMLElement {
     const al = cfg.alert && typeof cfg.alert === "object" ? cfg.alert : null;
     cfg._alert =
       al && (Number.isFinite(num(al.below, NaN)) || Number.isFinite(num(al.above, NaN)))
-        ? { below: num(al.below, null), above: num(al.above, null), percent: al.percent === true || al.percent === "true", color: al.color || "var(--error-color, #f44336)", icon: al.icon !== false && al.icon !== "false" }
+        ? { below: num(al.below, null), above: num(al.above, null), percent: al.percent === true || al.percent === "true", color: al.color || "var(--error-color, #f44336)", icon: al.icon !== false && al.icon !== "false", line: al.line !== false && al.line !== "false" }
         : null;
     const sc = cfg.scale === true ? {} : cfg.scale && typeof cfg.scale === "object" ? cfg.scale : null;
     cfg._scale = sc
       ? {
           values: (Array.isArray(sc.values) ? sc.values : typeof sc.values === "string" ? sc.values.split(/[;,]/) : []).map((v) => num(v, NaN)).filter(Number.isFinite),
           step: num(sc.step, 0) > 0 ? num(sc.step, 0) : 0,
+          unit: sc.unit === "percent" || sc.unit === "value" ? sc.unit : undefined,
           numbers: sc.numbers !== false && sc.numbers !== "false",
           side: sc.side === "left" ? "left" : "right",
         }
@@ -736,7 +755,7 @@ class WaveTankCard extends HTMLElement {
       .filter((e) => e && typeof e === "object" && e.entity)
       .map((e) => ({ ...e, thresholds: normThresholds(e.thresholds) }));
     this._colorExtra = cfg.extras.find((e) => e.color_by === true || e.color_by === "true") || null;
-    cfg._marks = cfg._markers.length > 0 || !!cfg._scale;
+    cfg._marks = cfg._markers.length > 0 || !!cfg._scale || !!(cfg._alert && cfg._alert.line);
     cfg._beside = (cfg.show_value && cfg.value_position === "beside") || (cfg.extras.length > 0 && cfg.extras_position === "beside");
     // Layout engine only when something differs from the classic centred, auto-sized container,
     // so existing configurations render exactly as before.
@@ -1363,11 +1382,33 @@ class WaveTankCard extends HTMLElement {
         texts += `<text class="mt" x="${x.toFixed(1)}" y="${y}" dy="-0.45em" text-anchor="${labelSide === "right" ? "end" : "start"}" style="fill:${col}">${escapeHtml(m.label)}</text>`;
       }
     }
+    const al = c._alert;
+    if (al && al.line) {
+      // the alert limits as dashed lines, so you can see where the alert triggers
+      for (const lim of [al.below, al.above]) {
+        if (lim === null) continue;
+        const f = al.percent ? lim / 100 : frac(lim);
+        if (!(f >= -0.001 && f <= 1.001)) continue;
+        const y = posY(f).toFixed(1);
+        const col = escapeHtml(al.color);
+        lines += `<line class="mk dashed" x1="0" x2="${s.w}" y1="${y}" y2="${y}" style="stroke:${col}"/>`;
+        const xe = edgeX(s, +y, labelSide);
+        const x = labelSide === "right" ? xe - 5 : xe + 5;
+        const txt = `⚠ ${this._format(lim, al.percent ? undefined : c.decimals)}${al.percent ? " %" : ""}`;
+        texts += `<text class="mt" x="${x.toFixed(1)}" y="${y}" dy="-0.45em" text-anchor="${labelSide === "right" ? "end" : "start"}" style="fill:${col}">${escapeHtml(txt)}</text>`;
+      }
+    }
     if (sc) {
       const ticks = [];
-      if (sc.values.length) sc.values.forEach((v) => ticks.push({ f: frac(v), t: this._format(v, c.decimals) }));
-      else if (sc.step) for (let i = 0, v = c.min; v <= c.max + 1e-9 && i < 80; i++, v = c.min + i * sc.step) ticks.push({ f: frac(v), t: this._format(v, c.decimals) });
-      else [0, 25, 50, 75, 100].forEach((p) => ticks.push({ f: p / 100, t: String(p) }));
+      // percent: ticks and numbers in % of the range; value: in the sensor's unit (explicit step / values imply value)
+      const pctMode = (sc.unit || (sc.values.length || sc.step ? "value" : "percent")) === "percent";
+      const f0 = pctMode ? (v) => v / 100 : frac;
+      const base = pctMode ? 0 : c.min;
+      const span = pctMode ? 100 : c.max - c.min;
+      const fmt = (v) => this._format(v, pctMode ? undefined : c.decimals);
+      if (sc.values.length) sc.values.forEach((v) => ticks.push({ f: f0(v), t: fmt(v) }));
+      else if (sc.step) for (let i = 0, v = base; v <= base + span + 1e-9 && i < 80; i++, v = base + i * sc.step) ticks.push({ f: f0(v), t: fmt(v) });
+      else for (let i = 0; i <= 4; i++) ticks.push({ f: i / 4, t: fmt(base + (span * i) / 4) });
       const opp = sc.side === "left" ? "right" : "left";
       for (const tk of ticks) {
         if (!(tk.f >= -0.001 && tk.f <= 1.001)) continue;
@@ -1662,6 +1703,8 @@ const NESTED = {
   alert_percent: ["alert", "percent", false],
   alert_color: ["alert", "color"],
   alert_icon: ["alert", "icon", true],
+  alert_line: ["alert", "line", true],
+  scale_unit: ["scale", "unit"],
   scale_step: ["scale", "step"],
   scale_values: ["scale", "values"],
   scale_numbers: ["scale", "numbers", true],
@@ -1785,6 +1828,7 @@ class WaveTankCardEditor extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     for (const b of Object.values(this._boxes)) b.setHass(hass);
+    this._renderAlertStatus();
     if (this._exBoxes) this._exBoxes.forEach((x) => x.form && (x.form.hass = hass));
     if (this._mkBoxes) this._mkBoxes.forEach((x) => x.fb && x.fb.setHass(hass));
     if (first) this._render();
@@ -1830,8 +1874,9 @@ class WaveTankCardEditor extends HTMLElement {
       alert_below: al.below,
       alert_above: al.above,
       alert_percent: al.percent === true,
-      alert_color: al.color,
+      alert_line: al.line !== false,
       alert_icon: al.icon !== false,
+      scale_unit: sc.unit || (sc.step || (Array.isArray(sc.values) ? sc.values.length : sc.values) ? "value" : "percent"),
       scale_step: sc.step,
       scale_values: Array.isArray(sc.values) ? sc.values.join(", ") : sc.values ?? "",
       scale_numbers: sc.numbers !== false,
@@ -1921,9 +1966,9 @@ class WaveTankCardEditor extends HTMLElement {
           { name: "alert_above", selector: { number: { mode: "box", step: "any" } } },
           { name: "alert_percent", selector: { boolean: {} } },
           { name: "alert_icon", selector: { boolean: {} } },
+          { name: "alert_line", selector: { boolean: {} } },
         ],
       },
-      { name: "alert_color", selector: { text: {} } },
     ];
   }
 
@@ -1934,6 +1979,7 @@ class WaveTankCardEditor extends HTMLElement {
         type: "grid",
         name: "",
         schema: [
+          { name: "scale_unit", selector: this._sel([{ value: "value", label: L("unit_value") }, { value: "percent", label: L("unit_percent") }]) },
           { name: "scale_side", selector: this._sel([{ value: "right", label: L("right") }, { value: "left", label: L("left") }]) },
           { name: "scale_numbers", selector: { boolean: {} } },
           { name: "scale_step", selector: { number: { mode: "box", min: 0, step: "any" } } },
@@ -2055,7 +2101,6 @@ class WaveTankCardEditor extends HTMLElement {
         type: "grid",
         name: "",
         schema: [
-          { name: "line_color", selector: { text: {} } },
           { name: "style", selector: this._sel(MARKER_STYLES.map((v) => ({ value: v, label: L(v) }))) },
         ],
       },
@@ -2169,6 +2214,12 @@ class WaveTankCardEditor extends HTMLElement {
           .sw input:checked + .track { background: var(--primary-color, #03a9f4); }
           .sw input:checked + .track::after { left: 18px; }
           .sw input:focus-visible + .track { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+          .crow { margin-top: 8px; }
+          .crow .cl { font-size: 0.85em; color: var(--secondary-text-color); }
+          .crow .row { margin-bottom: 0; }
+          .al-status { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 0.9em; background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+          .al-status:empty { display: none; }
+          .al-status.on { background: var(--error-color, #db4437); color: #fff; font-weight: 500; }
           details.adv { border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); margin-top: 14px; padding-top: 10px; }
           details.adv > summary { cursor: pointer; font-weight: 500; }
           .adv-body .th-title:first-child { margin-top: 12px; }
@@ -2186,7 +2237,7 @@ class WaveTankCardEditor extends HTMLElement {
         ${feat("design", `<div id="f-design"></div>`)}
         ${feat("extras", `<div class="hint ex-hint"></div><div id="f-expos"></div><div id="extras"></div><button id="add-extra"></button>`)}
         ${feat("markers", `<div class="hint mk-hint"></div><div id="markers"></div><button id="add-marker"></button>`)}
-        ${feat("alert", `<div class="hint al-hint"></div><div id="f-alert"></div>`)}
+        ${feat("alert", `<div class="hint al-hint"></div><div id="f-alert"></div><div id="al-color"></div><div class="al-status" id="al-status"></div>`)}
         ${feat("scale", `<div class="hint sc-hint"></div><div id="f-scale"></div>`)}
         ${feat("trend", `<div class="hint tr-hint"></div><div id="f-trend"></div>`)}
         <details class="adv"><summary class="adv-sum"></summary><div class="adv-body">
@@ -2258,6 +2309,9 @@ class WaveTankCardEditor extends HTMLElement {
     B["f-adv2"].set(this._advSizeSchema(), flat, this._hass);
     B["f-adv3"].set(this._advWavesSchema(), flat, this._hass);
 
+    this._acolor = this._acolor || this._colorField($("al-color"), "alert_color", () => (typeof this._config.alert === "object" && this._config.alert ? this._config.alert.color : ""), (v) => this._setAlertColor(v), "#f44336");
+    this._acolor.sync();
+    this._renderAlertStatus();
     this._applyVis();
     this._syncColor();
     this._renderThresholds();
@@ -2337,6 +2391,89 @@ class WaveTankCardEditor extends HTMLElement {
     if (rerender) this._renderThresholds();
   }
 
+  /** A color setting: color picker + CSS text field + clear button. */
+  _colorField(host, labelKey, get, set, dflt) {
+    const row = document.createElement("div");
+    row.className = "crow";
+    row.innerHTML = `<div class="cl"></div><div class="row"><input type="color"><input type="text" placeholder="${dflt}"><button class="del" title="✕">✕</button></div>`;
+    const [pick, text] = row.querySelectorAll("input");
+    const label = row.querySelector(".cl");
+    const sync = () => {
+      label.textContent = t(this._hass, labelKey);
+      const v = get() || "";
+      if (this.shadowRoot.activeElement !== text) text.value = v;
+      pick.value = toHex(v || dflt, this) || dflt;
+    };
+    pick.addEventListener("input", () => {
+      text.value = pick.value;
+      set(pick.value);
+    });
+    text.addEventListener("change", () => {
+      set(text.value.trim());
+      sync();
+    });
+    row.querySelector(".del").addEventListener("click", () => {
+      set("");
+      text.value = "";
+      sync();
+    });
+    host.appendChild(row);
+    return { sync };
+  }
+
+  _setAlertColor(v) {
+    const al = this._config.alert;
+    if (!al || typeof al !== "object") return;
+    const next = { ...al };
+    if (v) next.color = v;
+    else delete next.color;
+    this._fire({ ...this._config, alert: next });
+    this._renderAlertStatus();
+  }
+
+  /** Shows at which value the alert triggers and whether it is active right now. */
+  _renderAlertStatus() {
+    const el = this.shadowRoot && this.shadowRoot.getElementById("al-status");
+    if (!el) return;
+    const L = (k) => t(this._hass, k);
+    const c = this._config;
+    const al = c.alert && typeof c.alert === "object" ? c.alert : null;
+    const below = al ? num(al.below, null) : null;
+    const above = al ? num(al.above, null) : null;
+    if (below === null && above === null) {
+      el.textContent = "";
+      el.classList.remove("on");
+      return;
+    }
+    const so = this._hass?.states?.[c.entity];
+    const raw = so ? (c.attribute ? so.attributes[c.attribute] : so.state) : undefined;
+    const v = num(raw, null);
+    const min = num(c.min, 0);
+    const max = num(c.max, 100);
+    const pctMode = al.percent === true;
+    const unit = pctMode ? "%" : c.unit ?? (c.attribute ? "" : so?.attributes?.unit_of_measurement) ?? "";
+    const lang = this._hass?.locale?.language || this._hass?.language || navigator.language;
+    const fmt = (x) => {
+      try {
+        return new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(x);
+      } catch (e) {
+        return String(x);
+      }
+    };
+    const u = unit ? " " + unit : "";
+    const lim = [below !== null ? `< ${fmt(below)}${u}` : "", above !== null ? `> ${fmt(above)}${u}` : ""].filter(Boolean).join(" / ");
+    let text = `${L("alert_at")}: ${lim}`;
+    let active = false;
+    if (v === null) text += ` · ${L("alert_nodata")}`;
+    else {
+      const cur = pctMode ? ((v - min) / (max - min || 1)) * 100 : v;
+      active = (below !== null && cur < below) || (above !== null && cur > above);
+      text += ` · ${L("alert_now")}: ${fmt(cur)}${u} → ${active ? L("alert_active") : L("alert_inactive")}`;
+    }
+    el.textContent = text;
+    el.classList.toggle("on", active);
+  }
+
   /* ----- markers ----- */
 
   _markersList() {
@@ -2393,15 +2530,17 @@ class WaveTankCardEditor extends HTMLElement {
         box.innerHTML = `<div class="extra-head"><span></span><button class="del" title="✕">✕</button></div><div class="mk-form"></div>`;
         box.querySelector(".del").addEventListener("click", () => this._setMarkers(this._markersList().filter((_, j) => j !== i)));
         const fb = new FormBox(box.querySelector(".mk-form"), (k) => t(this._hass, k), (ch) => this._patchMarker(i, ch));
+        const cf = this._colorField(box, "line_color", () => (this._markersList()[i] || {}).color, (v) => this._patchMarker(i, { line_color: v }), "#e53935");
         host.appendChild(box);
-        return { box, fb };
+        return { box, fb, cf };
       });
     }
     list.forEach((m, i) => {
-      const { box, fb } = this._mkBoxes[i];
+      const { box, fb, cf } = this._mkBoxes[i];
+      cf.sync();
       box.querySelector(".extra-head span").textContent = `${L("marker")} ${i + 1}`;
       const kind = this._markerKind(m);
-      const data = { label: m.label, kind, value: m.value, percent: m.percent, entity: m.entity, attribute: m.attribute, line_color: m.color, style: m.style || "dashed" };
+      const data = { label: m.label, kind, value: m.value, percent: m.percent, entity: m.entity, attribute: m.attribute, style: m.style || "dashed" };
       fb.set(this._markerSchema(kind, m.entity), data, this._hass);
     });
   }

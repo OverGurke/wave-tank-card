@@ -332,9 +332,10 @@ alert:
   percent: false   # true: limits are percent of min..max
   color: "#ff9800" # default: var(--error-color)
   icon: true       # warning icon top right
+  line: true       # dashed limit line + label in the container
 ```
 
-While the value is outside the limits the card has a pulsing border and a warning icon. Works with all designs; with `prefers-reduced-motion` the border stays on without pulsing. In the visual editor, clear both limits to turn the alert off.
+The limits are drawn as dashed lines with a small `⚠ 20` label inside the container, so you can see at which level the alert triggers. While the value is outside the limits the card has a pulsing border and a warning icon. Works with all designs; with `prefers-reduced-motion` the border stays on without pulsing. In the visual editor, a status line shows the limits, the current value and whether the alert is active right now. Clear both limits to turn the alert off.
 
 ### Scale
 
@@ -342,13 +343,14 @@ While the value is outside the limits the card has a pulsing border and a warnin
 scale: true        # 0, 25, 50, 75, 100 % of the range
 # or
 scale:
-  step: 1000       # tick every 1000 (sensor unit)
-  values: [0, 2500, 5000]   # alternatively explicit ticks (sensor unit)
+  unit: value      # value = measured values (sensor unit) | percent = % of the range
+  step: 1000       # tick every 1000 (in the chosen unit)
+  values: [0, 2500, 5000]   # alternatively explicit ticks (in the chosen unit)
   side: left       # left | right (default)
   numbers: true    # false = ticks only
 ```
 
-Tick marks and numbers sit at the inner edge of the container, like a measuring cup. With `by_volume` the ticks follow the volume mapping. Without `step` / `values` the numbers are percent, otherwise sensor values.
+Tick marks and numbers sit at the inner edge of the container, like a measuring cup. With `by_volume` the ticks follow the volume mapping. `unit: value` shows measured values in the sensor's unit (without `step` / `values`: five evenly spaced ticks from `min` to `max`), `unit: percent` shows percent. Without `unit`, `step` / `values` imply `value`, otherwise `percent`.
 
 ### Trend
 
@@ -364,7 +366,7 @@ Shows e.g. `▲ +3 L · 24 h` below the container: the current value minus the v
 
 ### Visual editor
 
-Core settings stay visible. Every feature (design, additional values, markers, alert, scale, trend) has a small switch; its settings only appear while the switch is on, so the editor stays tidy. The switch only controls what the editor shows: turning it off does not delete or disable the settings in your config. Switches start on when the option is already set. Less common settings (attribute, unit, decimals, texts, size and position, waves) are in the collapsible "Advanced" section.
+Core settings stay visible. Every feature (design, additional values, markers, alert, scale, trend) has a small switch; its settings only appear while the switch is on, so the editor stays tidy. The switch only controls what the editor shows: turning it off does not delete or disable the settings in your config. Switches start on when the option is already set. Less common settings (attribute, unit, decimals, texts, size and position, waves) are in the collapsible "Advanced" section. Wherever a color can be set (liquid, thresholds, markers, alert) there is a color picker next to the CSS field.
 
 ### Theming
 
