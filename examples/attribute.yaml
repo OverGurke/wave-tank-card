@@ -1,0 +1,7 @@
+# Read the value from an attribute / Wert aus einem Attribut lesen
+type: custom:wave-tank-card
+entity: vacuum.robot
+attribute: water_level
+name: Wischwasser
+shape: bottle
+unit: "%"

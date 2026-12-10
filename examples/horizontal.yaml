@@ -1,0 +1,17 @@
+# Horizontal oil tank, level by volume / Liegender Öltank, Füllhöhe nach Volumen
+type: custom:wave-tank-card
+entity: sensor.heating_oil_liters
+name: Heizöl
+shape: horizontal
+min: 0
+max: 6000
+unit: L
+decimals: 0
+by_volume: true
+display: both
+color: "#8d6e63"
+thresholds:
+  - value: 0
+    color: "#e53935"
+  - value: 1200
+    color: "#8d6e63"

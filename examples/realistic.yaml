@@ -1,0 +1,9 @@
+# Realistic waves with bubbles / Realistische Wellen mit Luftblasen
+type: custom:wave-tank-card
+entity: sensor.water_tank_level
+name: Zisterne
+shape: horizontal
+wave_style: realistic      # classic | realistic | realistic-performance
+bubbles: true
+color: "#26a69a"
+display: both

@@ -1,0 +1,27 @@
+# All options / Alle Optionen
+type: custom:wave-tank-card
+entity: sensor.heating_oil_liters
+name: Heizöl
+min: 0
+max: 6000
+unit: L
+decimals: 0
+shape: cylinder          # tank | cylinder | round | bottle | horizontal
+color: "#8d6e63"
+thresholds:              # color from this value on / Farbe ab diesem Wert
+  - value: 0
+    color: "#e53935"
+  - value: 1000
+    color: "#fb8c00"
+  - value: 2000
+    color: "#8d6e63"
+wave_style: realistic   # classic | realistic | realistic-performance
+wave_speed: 1            # 0 = still, 1 = normal, 2 = fast
+wave_height: 6           # 0..20
+height: 220              # px
+bubbles: true
+by_volume: false         # round/horizontal: level follows volume
+show_name: true
+show_value: true
+display: both            # value | percent | both
+value_position: inside   # inside | below

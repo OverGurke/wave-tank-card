@@ -1,0 +1,3 @@
+# Minimal / Minimal
+type: custom:wave-tank-card
+entity: sensor.water_tank_level

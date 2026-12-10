@@ -1,0 +1,124 @@
+# Wave Tank Card
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
+[![Validate](https://github.com/OverGurke/wave-tank-card/actions/workflows/validate.yml/badge.svg)](https://github.com/OverGurke/wave-tank-card/actions/workflows/validate.yml)
+
+**🇩🇪 [Deutsche Anleitung](README.de.md)**
+
+An animated liquid level card for Home Assistant. A container (tank, cylinder, round or bottle) fills up according to a sensor value, and the surface moves with gentle waves.
+
+![Preview](docs/preview-light.png)
+
+## Features
+
+- Smooth wave animation (SVG + CSS, no external libraries)
+- Two wave styles: `classic` and `realistic` (depth gradient, surface sheen, irregular natural motion), plus a CPU-friendly `realistic-performance`
+- Optional rising bubbles in every shape, from the bottom of the container up to the surface
+- Fill level follows any numeric entity (or one of its attributes), with configurable `min` / `max`
+- Five container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank)
+- Fixed color or color thresholds (e.g. red when the oil tank is almost empty)
+- Show the value, the percentage, or both, inside or below the container
+- Visual editor in the dashboard UI (German and English labels)
+- Light and dark themes, respects `prefers-reduced-motion`
+- Works in masonry and sections dashboards
+
+## Installation
+
+### HACS (recommended)
+
+1. Open HACS → ⋮ (top right) → **Custom repositories**.
+2. Add `https://github.com/OverGurke/wave-tank-card`, category **Dashboard** (called *Lovelace* / *Plugin* in older versions).
+3. Search for **Wave Tank Card**, install it, and reload the browser.
+
+### Manual
+
+1. Copy `dist/wave-tank-card.js` to `/config/www/wave-tank-card.js`.
+2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
+   - URL: `/local/wave-tank-card.js`
+   - Type: **JavaScript module**
+3. Reload the browser.
+
+## Usage
+
+Add a card in the dashboard editor and pick **Wave Tank Card**, or use YAML:
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.water_tank_level
+```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `entity` | string | **required** | Numeric entity, e.g. `sensor.*`, `input_number.*`, `number.*` |
+| `attribute` | string | – | Read the value from this attribute instead of the state |
+| `name` | string | friendly name | Title above the container |
+| `min` | number | `0` | Value shown as empty |
+| `max` | number | `100` | Value shown as full |
+| `unit` | string | entity unit | Override the unit |
+| `decimals` | number | auto | Number of decimal places |
+| `shape` | string | `tank` | `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder) |
+| `color` | string | `#2196f3` | Liquid color, any CSS color incl. `var(--primary-color)` |
+| `thresholds` | list | – | Color thresholds, see below |
+| `wave_style` | string | `classic` | `classic` (simple waves), `realistic` (depth gradient, surface sheen, smooth irregular waves and bubbles, drawn frame by frame), `realistic-performance` (same look, but CSS-only animation, lighter on old tablets / wall panels) |
+| `wave_speed` | number | `1` | `0` = still, `1` = normal, `2` = twice as fast |
+| `wave_height` | number | `6` | Wave amplitude, `0`–`20` |
+| `height` | number | `200` | Height of the container area in px |
+| `bubbles` | boolean | `true` | Rising bubbles in the liquid (all shapes; set `false` to turn them off) |
+| `by_volume` | boolean | `false` | For `round` and `horizontal`: fill height follows the volume instead of being linear (a horizontal tank at 50 % volume is half full, at 25 % volume the level is lower than a quarter of the height) |
+| `show_name` | boolean | `true` | Show the title |
+| `show_value` | boolean | `true` | Show the value |
+| `display` | string | `value` | `value`, `percent`, `both` |
+| `value_position` | string | `inside` | `inside` or `below` the container |
+| `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
+
+### Color thresholds
+
+Each entry sets the color **from that value upwards**. The highest matching entry wins; below the lowest entry, `color` is used.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.heating_oil_percent
+shape: cylinder
+color: "#8d6e63"
+thresholds:
+  - value: 0
+    color: "#e53935"   # red below 20 %
+  - value: 20
+    color: "#fb8c00"   # orange from 20 %
+  - value: 40
+    color: "#8d6e63"   # brown from 40 %
+```
+
+More examples are in [`examples/`](examples/).
+
+### Theming
+
+| CSS variable | Effect |
+| --- | --- |
+| `--wtc-glass` | Fill of the empty container |
+| `--wtc-stroke` | Color of the container outline |
+
+## Wave styles
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.water_tank_level
+wave_style: realistic        # classic | realistic | realistic-performance
+bubbles: true
+```
+
+`realistic` animates only while the card is visible and stops when the browser tab is hidden. If an older wall tablet stutters, use `realistic-performance`.
+
+## Demo
+
+Open [`demo/index.html`](demo/index.html) in any browser to try the card without Home Assistant.
+
+## Versions
+
+The card uses small 0.x steps (0.1.0 → 0.1.1 → …). See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+MIT
