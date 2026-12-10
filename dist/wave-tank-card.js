@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -88,6 +88,25 @@ const DEFAULTS = {
   show_value: true,
   display: "value", // value | percent | both
   value_position: "inside", // inside | below
+  extras_position: "below", // below | inside
+};
+
+const EXTRA_POS = ["below", "inside"];
+
+/** Normalize a thresholds list: keep valid entries, numbers as numbers, sorted ascending. */
+const normThresholds = (list) =>
+  Array.isArray(list)
+    ? list
+        .filter((th) => th && th.color !== undefined && Number.isFinite(num(th.value, NaN)))
+        .map((th) => ({ value: num(th.value), color: String(th.color) }))
+        .sort((a, b) => a.value - b.value)
+    : [];
+
+/** Color for a value from a base color and thresholds (last threshold <= value wins). */
+const pickColor = (base, thresholds, value) => {
+  let color = base;
+  if (value !== null && value !== undefined) for (const th of thresholds) if (value >= th.value) color = th.color;
+  return color;
 };
 
 const t = (hass, key) => {
@@ -135,6 +154,14 @@ const I18N = {
     both: "Value + percent",
     inside: "Inside the container",
     below: "Below the container",
+    extras: "Additional values",
+    extras_hint: "Show more sensors on the card, e.g. temperature, conductivity, pH.",
+    add_extra: "Add value",
+    extra: "Value",
+    icon: "Icon (optional)",
+    color_by: "Liquid color follows this value",
+    extra_thresholds_hint: "Colors the icon from this value on, and the liquid if the switch above is on.",
+    extras_position: "Additional values position",
   },
   de: {
     unavailable: "nicht verfügbar",
@@ -174,6 +201,14 @@ const I18N = {
     both: "Wert + Prozent",
     inside: "Im Behälter",
     below: "Unter dem Behälter",
+    extras: "Zusatzwerte",
+    extras_hint: "Weitere Sensoren auf der Karte zeigen, z. B. Temperatur, Leitwert, pH.",
+    add_extra: "Wert hinzufügen",
+    extra: "Wert",
+    icon: "Symbol (optional)",
+    color_by: "Flüssigkeitsfarbe richtet sich nach diesem Wert",
+    extra_thresholds_hint: "Färbt ab diesem Wert das Symbol, und die Flüssigkeit, wenn der Schalter oben an ist.",
+    extras_position: "Position der Zusatzwerte",
   },
 };
 
@@ -260,12 +295,13 @@ class WaveTankCard extends HTMLElement {
     cfg.wave_speed = Math.max(0, num(cfg.wave_speed, 1));
     cfg.wave_height = Math.max(0, Math.min(30, num(cfg.wave_height, 6)));
     cfg.height = Math.max(60, num(cfg.height, 200));
-    cfg.thresholds = Array.isArray(cfg.thresholds)
-      ? cfg.thresholds
-          .filter((th) => th && th.color !== undefined && Number.isFinite(num(th.value, NaN)))
-          .map((th) => ({ value: num(th.value), color: String(th.color) }))
-          .sort((a, b) => a.value - b.value)
-      : [];
+    cfg.thresholds = normThresholds(cfg.thresholds);
+    if (!EXTRA_POS.includes(cfg.extras_position)) cfg.extras_position = "below";
+    cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
+      .map((e) => (typeof e === "string" ? { entity: e } : e))
+      .filter((e) => e && typeof e === "object" && e.entity)
+      .map((e) => ({ ...e, thresholds: normThresholds(e.thresholds) }));
+    this._colorExtra = cfg.extras.find((e) => e.color_by === true || e.color_by === "true") || null;
     this._config = cfg;
     this._build();
     this._lastKey = null;
@@ -281,12 +317,17 @@ class WaveTankCard extends HTMLElement {
     return this._hass;
   }
 
+  _extraRows() {
+    const c = this._config;
+    return c?.extras?.length && c.extras_position === "below" ? Math.ceil(c.extras.length / 3) : 0;
+  }
+
   getCardSize() {
-    return Math.max(2, Math.round((this._config?.height ?? 200) / 50) + 1);
+    return Math.max(2, Math.round((this._config?.height ?? 200) / 50) + 1) + this._extraRows();
   }
 
   getGridOptions() {
-    return { rows: Math.max(3, Math.round((this._config?.height ?? 200) / 56) + 1), columns: 6, min_rows: 2, min_columns: 3 };
+    return { rows: Math.max(3, Math.round((this._config?.height ?? 200) / 56) + 1) + this._extraRows(), columns: 6, min_rows: 2, min_columns: 3 };
   }
 
   /* ---------- Rendering ---------- */
@@ -390,6 +431,11 @@ class WaveTankCard extends HTMLElement {
            <stop class="stop-bottom" offset="1" stop-opacity="1"/>
          </linearGradient>`;
 
+    const extrasIn = c.extras.length > 0 && c.extras_position === "inside";
+    const extras = c.extras.length
+      ? `<div class="extras">${c.extras.map((_, i) => `<div class="chip" data-i="${i}"><span class="ic"></span><span class="n"></span><span class="v"></span></div>`).join("")}</div>`
+      : "";
+
     this.shadowRoot.innerHTML = `
       <style>
         :host { display: block; }
@@ -462,6 +508,22 @@ class WaveTankCard extends HTMLElement {
         .value { font-size: clamp(1.1em, 13cqi, 2em); font-weight: 600; line-height: 1.1; }
         .sub { font-size: 0.95em; opacity: 0.8; }
         .unavailable .value { font-size: 1.1em; font-weight: 400; opacity: 0.7; }
+        .extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+        .label .extras { margin-top: 6px; pointer-events: auto; }
+        .chip {
+          display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+          padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 0.85em; line-height: 1.4;
+          color: var(--primary-text-color); text-shadow: none; white-space: nowrap; cursor: pointer;
+          background: var(--secondary-background-color, rgba(127,127,127,0.12));
+          border: 1px solid var(--divider-color, rgba(127,127,127,0.25));
+        }
+        .label .chip { background: ${MIX_OK ? "color-mix(in srgb, var(--card-background-color, var(--ha-card-background, #fff)) 75%, transparent)" : "var(--card-background-color, var(--ha-card-background, #fff))"}; }
+        .chip .ic { display: inline-flex; color: var(--state-icon-color, var(--secondary-text-color)); --mdc-icon-size: 18px; }
+        .chip .ic:empty { display: none; }
+        .chip .n { color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; }
+        .chip .n:empty { display: none; }
+        .chip .v { font-weight: 600; }
+        .chip.off .v { font-weight: 400; opacity: 0.6; }
         .unavailable .liquid { filter: grayscale(1); opacity: 0.4; }
         @media (prefers-reduced-motion: reduce) {
           .wave, .bubble { animation-play-state: paused; }
@@ -488,9 +550,10 @@ class WaveTankCard extends HTMLElement {
               ${s.gloss ? s.gloss(s.w, s.h) : `<rect x="${s.w * 0.14}" y="0" width="${s.w * 0.08}" height="${s.h}" rx="${s.w * 0.04}"/>`}
             </g>
           </svg>
-          ${c.show_value && c.value_position !== "below" ? `<div class="label"><div class="value"></div><div class="sub"></div></div>` : ""}
+          ${(c.show_value && c.value_position !== "below") || extrasIn ? `<div class="label">${c.show_value && c.value_position !== "below" ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
         </div>
         ${c.show_value && c.value_position === "below" ? `<div class="label below"><div class="value"></div><div class="sub"></div></div>` : ""}
+        ${c.extras.length && !extrasIn ? extras : ""}
       </ha-card>
     `;
 
@@ -510,8 +573,16 @@ class WaveTankCard extends HTMLElement {
       bubbles: [...this.shadowRoot.querySelectorAll(".bubble")],
       value: q(".value"),
       sub: q(".sub"),
+      chips: [...this.shadowRoot.querySelectorAll(".chip")],
     };
     this._els.card.addEventListener("click", () => this._moreInfo());
+    this._els.chips.forEach((chip, i) =>
+      chip.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this._moreInfo(c.extras[i].entity);
+      })
+    );
+    this._iconKeys = [];
     this._setLevel(0, false);
     if (js) this._frame(0); // draw a first (or the only, when still) frame
     this._syncLoop();
@@ -656,11 +727,66 @@ class WaveTankCard extends HTMLElement {
 
   _colorFor(value) {
     const c = this._config;
-    let color = c.color;
-    if (value !== null) {
-      for (const th of c.thresholds) if (value >= th.value) color = th.color;
+    const ex = this._colorExtra;
+    if (ex) {
+      const v = num(this._extraRaw(ex), null);
+      if (v !== null) return pickColor(c.color, ex.thresholds, v);
     }
-    return color;
+    return pickColor(c.color, c.thresholds, value);
+  }
+
+  _extraRaw(e) {
+    const so = this._hass?.states[e.entity];
+    if (!so) return undefined;
+    return e.attribute ? so.attributes[e.attribute] : so.state;
+  }
+
+  _renderExtras() {
+    const c = this._config;
+    c.extras.forEach((e, i) => {
+      const chip = this._els.chips[i];
+      if (!chip) return;
+      const so = this._hass.states[e.entity];
+      const raw = this._extraRaw(e);
+      const v = num(raw, null);
+      const off = raw === undefined || raw === null || raw === "" || raw === "unavailable" || raw === "unknown";
+      let text;
+      if (!so) text = "?";
+      else if (off) text = "–";
+      else if (v !== null && Number.isFinite(Number(raw))) {
+        const unit = e.unit ?? (e.attribute ? "" : so.attributes?.unit_of_measurement) ?? "";
+        text = this._format(v, e.decimals) + (unit ? " " + unit : "");
+      } else text = String(raw);
+      chip.classList.toggle("off", off || !so);
+      chip.querySelector(".v").textContent = text;
+
+      const icon = e.icon === false || e.icon === "none" ? null : e.icon || so?.attributes?.icon || null;
+      const showIcon = icon || (e.icon !== false && e.icon !== "none" && so && customElements.get("ha-state-icon"));
+      const fallbackName = so?.attributes?.friendly_name ?? e.entity;
+      chip.querySelector(".n").textContent = e.name ?? (showIcon ? "" : fallbackName);
+      chip.title = `${e.name ?? fallbackName}: ${text}`;
+
+      const ic = chip.querySelector(".ic");
+      const iconKey = icon ? `i:${icon}` : showIcon ? "s" : "";
+      if (this._iconKeys[i] !== iconKey) {
+        this._iconKeys[i] = iconKey;
+        ic.innerHTML = "";
+        if (icon) {
+          const el = document.createElement("ha-icon");
+          el.icon = icon;
+          el.setAttribute("icon", icon);
+          ic.appendChild(el);
+        } else if (showIcon) {
+          ic.appendChild(document.createElement("ha-state-icon"));
+        }
+      }
+      const sIcon = ic.querySelector("ha-state-icon");
+      if (sIcon) {
+        sIcon.hass = this._hass;
+        sIcon.stateObj = so;
+      }
+      ic.style.color = e.thresholds.length && v !== null ? pickColor("", e.thresholds, v) : "";
+    });
   }
 
   _update() {
@@ -668,7 +794,11 @@ class WaveTankCard extends HTMLElement {
     const c = this._config;
     const stateObj = this._hass.states[c.entity];
     const raw = !stateObj ? undefined : c.attribute ? stateObj.attributes[c.attribute] : stateObj.state;
-    const key = `${c.entity}|${raw}|${stateObj?.attributes?.friendly_name}`;
+    let key = `${c.entity}|${raw}|${stateObj?.attributes?.friendly_name}`;
+    for (const e of c.extras) {
+      const so = this._hass.states[e.entity];
+      key += `#${this._extraRaw(e)}|${so?.attributes?.friendly_name}|${so?.attributes?.unit_of_measurement}|${so?.attributes?.icon}`;
+    }
     if (key === this._lastKey) return;
     const first = this._lastKey === null;
     this._lastKey = key;
@@ -684,6 +814,7 @@ class WaveTankCard extends HTMLElement {
     this._applyColor(color);
 
     this._setLevel(available ? pct : 0.5, !first);
+    if (c.extras.length) this._renderExtras();
 
     if (this._els.value) {
       const unit = c.unit ?? (c.attribute ? "" : stateObj?.attributes?.unit_of_measurement) ?? "";
@@ -718,9 +849,10 @@ class WaveTankCard extends HTMLElement {
     }
   }
 
-  _moreInfo() {
-    if (!this._config?.entity || this._config.tap_action === "none") return;
-    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: this._config.entity } }));
+  _moreInfo(entityId) {
+    const id = entityId || this._config?.entity;
+    if (!id || this._config.tap_action === "none") return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
   }
 }
 
@@ -825,6 +957,28 @@ class WaveTankCardEditor extends HTMLElement {
             name: "value_position",
             selector: { select: { mode: "dropdown", options: ["inside", "below"].map((v) => ({ value: v, label: L(v) })) } },
           },
+          {
+            name: "extras_position",
+            selector: { select: { mode: "dropdown", options: EXTRA_POS.map((v) => ({ value: v, label: L(v) })) } },
+          },
+        ],
+      },
+    ];
+  }
+
+  _extraSchema(entity) {
+    return [
+      { name: "entity", required: true, selector: { entity: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "name", selector: { text: {} } },
+          { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } },
+          { name: "attribute", selector: { attribute: { entity_id: entity } }, context: { filter_entity: "entity" } },
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { mode: "box", min: 0, max: 6, step: 1 } } },
+          { name: "color_by", selector: { boolean: {} } },
         ],
       },
     ];
@@ -850,6 +1004,16 @@ class WaveTankCardEditor extends HTMLElement {
             border: 1px solid var(--divider-color, #ccc); background: transparent; color: var(--primary-color);
           }
           button.del { color: var(--error-color, #db4437); padding: 6px 10px; }
+          .extra { border: 1px solid var(--divider-color, #ccc); border-radius: 8px; padding: 8px 12px 12px; margin-bottom: 10px; }
+          .extra-head { display: flex; justify-content: space-between; align-items: center; font-weight: 500; margin-bottom: 6px; }
+          .extra .hint { margin: 10px 0 6px; }
+          .fallback { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+          .fallback label { display: flex; flex-direction: column; font-size: 0.85em; color: var(--secondary-text-color); gap: 2px; }
+          .fallback label.cb { flex-direction: row; align-items: center; gap: 6px; grid-column: 1 / -1; }
+          .fallback input[type=text], .fallback input[type=number] {
+            padding: 6px 8px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc);
+            background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit;
+          }
         </style>
         <div id="form"></div>
         <div class="th-title color-title"></div>
@@ -861,6 +1025,10 @@ class WaveTankCardEditor extends HTMLElement {
         <div class="hint"></div>
         <div id="th"></div>
         <button id="add"></button>
+        <div class="th-title ex-title"></div>
+        <div class="hint ex-hint"></div>
+        <div id="extras"></div>
+        <button id="add-extra"></button>
       `;
       this._root = true;
       const pick = this.shadowRoot.getElementById("cpick");
@@ -879,12 +1047,18 @@ class WaveTankCardEditor extends HTMLElement {
         list.push({ value: last + 10, color: "#ff9800" });
         this._setThresholds(list);
       });
+      this.shadowRoot.getElementById("add-extra").addEventListener("click", () => {
+        this._setExtras([...this._extrasList(), { entity: "" }]);
+      });
     }
 
     const L = (k) => t(this._hass, k);
     this.shadowRoot.querySelector(".th-title").textContent = L("thresholds");
     this.shadowRoot.querySelector(".hint").textContent = L("thresholds_hint");
     this.shadowRoot.getElementById("add").textContent = `+ ${L("add_threshold")}`;
+    this.shadowRoot.querySelector(".ex-title").textContent = L("extras");
+    this.shadowRoot.querySelector(".ex-hint").textContent = L("extras_hint");
+    this.shadowRoot.getElementById("add-extra").textContent = `+ ${L("add_extra")}`;
 
     // ha-form (only available inside Home Assistant)
     const formHost = this.shadowRoot.getElementById("form");
@@ -910,6 +1084,7 @@ class WaveTankCardEditor extends HTMLElement {
     this.shadowRoot.querySelector(".color-title").textContent = L("color");
     this._syncColor();
     this._renderThresholds();
+    this._renderExtras();
   }
 
   _syncColor() {
@@ -929,9 +1104,17 @@ class WaveTankCardEditor extends HTMLElement {
   }
 
   _renderThresholds() {
-    const host = this.shadowRoot.getElementById("th");
-    const list = this._config.thresholds || [];
+    this._thresholdRows(this.shadowRoot.getElementById("th"), this._config.thresholds || [], (next, rerender) =>
+      this._setThresholds(next, rerender)
+    );
+  }
+
+  /** Render editable threshold rows into host; onChange(list, rerender) is called on edits. */
+  _thresholdRows(host, list, onChange) {
     const L = (k) => t(this._hass, k);
+    const sig = JSON.stringify(list);
+    if (host._sig === sig) return;
+    host._sig = sig;
     host.innerHTML = "";
     list.forEach((th, i) => {
       const row = document.createElement("div");
@@ -946,7 +1129,9 @@ class WaveTankCardEditor extends HTMLElement {
       const [nIn, cIn, tIn] = row.querySelectorAll("input");
       const update = (patch) => {
         const next = list.map((x, j) => (j === i ? { ...x, ...patch } : x));
-        this._setThresholds(next, false);
+        list = next;
+        host._sig = JSON.stringify(next);
+        onChange(next, false);
       };
       nIn.addEventListener("change", () => update({ value: num(nIn.value, 0) }));
       cIn.addEventListener("input", () => {
@@ -954,7 +1139,7 @@ class WaveTankCardEditor extends HTMLElement {
         update({ color: cIn.value });
       });
       tIn.addEventListener("change", () => update({ color: tIn.value }));
-      row.querySelector(".del").addEventListener("click", () => this._setThresholds(list.filter((_, j) => j !== i)));
+      row.querySelector(".del").addEventListener("click", () => onChange(list.filter((_, j) => j !== i), true));
       host.appendChild(row);
     });
   }
@@ -965,6 +1150,111 @@ class WaveTankCardEditor extends HTMLElement {
     else delete next.thresholds;
     this._fire(next);
     if (rerender) this._renderThresholds();
+  }
+
+  /* ----- additional values (extras) ----- */
+
+  _extrasList() {
+    return (Array.isArray(this._config.extras) ? this._config.extras : []).map((e) => (typeof e === "string" ? { entity: e } : { ...e }));
+  }
+
+  _setExtras(list) {
+    const next = { ...this._config };
+    if (list.length) next.extras = list;
+    else delete next.extras;
+    this._fire(next);
+    this._renderExtras();
+  }
+
+  _patchExtra(i, patch) {
+    const list = this._extrasList();
+    const e = { ...list[i], ...patch };
+    for (const k of Object.keys(e)) if (e[k] === "" || e[k] === undefined || e[k] === null || e[k] === false) delete e[k];
+    if (e.entity === undefined) e.entity = "";
+    list[i] = e;
+    const next = { ...this._config, extras: list };
+    this._fire(next);
+  }
+
+  _renderExtras() {
+    const host = this.shadowRoot.getElementById("extras");
+    if (!host) return;
+    const list = this._extrasList();
+    const L = (k) => t(this._hass, k);
+    const useForm = !!customElements.get("ha-form");
+    if (!this._exBoxes || this._exBoxes.length !== list.length || this._exForm !== useForm) {
+      host.innerHTML = "";
+      this._exForm = useForm;
+      this._exBoxes = list.map((_, i) => {
+        const box = document.createElement("div");
+        box.className = "extra";
+        box.innerHTML = `
+          <div class="extra-head"><span></span><button class="del" title="✕">✕</button></div>
+          <div class="ex-form"></div>
+          <div class="hint"></div>
+          <div class="ex-th"></div>
+          <button class="ex-add"></button>`;
+        box.querySelector(".del").addEventListener("click", () => this._setExtras(this._extrasList().filter((_, j) => j !== i)));
+        box.querySelector(".ex-add").addEventListener("click", () => {
+          const th = [...(this._extrasList()[i].thresholds || [])];
+          th.push({ value: th.length ? num(th[th.length - 1].value, 0) + 10 : 0, color: th.length ? "#e53935" : "#2196f3" });
+          this._patchExtra(i, { thresholds: th });
+          this._renderExtras();
+        });
+        const formHost = box.querySelector(".ex-form");
+        let form = null;
+        if (useForm) {
+          form = document.createElement("ha-form");
+          form.computeLabel = (s) => L(s.name);
+          form.addEventListener("value-changed", (ev) => {
+            ev.stopPropagation();
+            const v = { ...ev.detail.value };
+            const patch = {};
+            for (const k of ["entity", "name", "icon", "attribute", "unit", "decimals", "color_by"]) patch[k] = v[k];
+            this._patchExtra(i, patch);
+          });
+          formHost.appendChild(form);
+        } else {
+          formHost.innerHTML = `<div class="fallback">
+            ${["entity", "name", "icon", "attribute", "unit", "decimals"]
+              .map((k) => `<label>${escapeHtml(L(k))}<input type="${k === "decimals" ? "number" : "text"}" data-k="${k}"></label>`)
+              .join("")}
+            <label class="cb"><input type="checkbox" data-k="color_by"> ${escapeHtml(L("color_by"))}</label></div>`;
+          formHost.querySelectorAll("input").forEach((inp) =>
+            inp.addEventListener("change", () => {
+              const k = inp.dataset.k;
+              let val = inp.type === "checkbox" ? inp.checked : inp.value.trim();
+              if (k === "decimals" && val !== "") val = num(val, undefined);
+              this._patchExtra(i, { [k]: val });
+            })
+          );
+        }
+        host.appendChild(box);
+        return { box, form };
+      });
+    }
+    list.forEach((e, i) => {
+      const { box, form } = this._exBoxes[i];
+      box.querySelector(".extra-head span").textContent = `${L("extra")} ${i + 1}`;
+      box.querySelector(".hint").textContent = L("extra_thresholds_hint");
+      box.querySelector(".ex-add").textContent = `+ ${L("add_threshold")}`;
+      if (form) {
+        form.hass = this._hass;
+        form.schema = this._extraSchema(e.entity);
+        form.data = e;
+      } else {
+        box.querySelectorAll(".fallback input").forEach((inp) => {
+          if (this.shadowRoot.activeElement === inp) return;
+          const k = inp.dataset.k;
+          if (inp.type === "checkbox") inp.checked = e[k] === true;
+          else inp.value = e[k] ?? "";
+        });
+      }
+      this._thresholdRows(box.querySelector(".ex-th"), e.thresholds || [], (th, rerender) => {
+        this._patchExtra(i, { thresholds: th.length ? th : undefined });
+        if (rerender) this._renderExtras();
+      });
+    });
   }
 
   _fire(config) {

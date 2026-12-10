@@ -20,6 +20,7 @@ Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylind
 - Fünf Behälterformen: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder)
 - Feste Farbe oder Farbschwellen (z. B. rot, wenn der Öltank fast leer ist)
 - Anzeige von Wert, Prozent oder beidem, im oder unter dem Behälter
+- Beliebig viele Zusatzwerte anderer Sensoren als kleine Chips (z. B. Wassertemperatur, Leitwert, pH, Druck); einer davon kann die Flüssigkeitsfarbe steuern
 - Visueller Editor im Dashboard (deutsche und englische Beschriftung)
 - Helles und dunkles Theme, beachtet `prefers-reduced-motion`
 - Funktioniert in Masonry- und Abschnitts-Dashboards
@@ -79,6 +80,8 @@ entity: sensor.wassertank_fuellstand
 | `show_value` | Ja/Nein | `true` | Wert anzeigen |
 | `display` | Text | `value` | `value` (Wert), `percent` (Prozent), `both` (beides) |
 | `value_position` | Text | `inside` | `inside` (im Behälter) oder `below` (darunter) |
+| `extras` | Liste | – | Zusatzwerte, siehe unten |
+| `extras_position` | Text | `below` | `below` (unter dem Behälter) oder `inside` (im Behälter, unter dem Wert) |
 | `tap_action` | Text | Mehr-Infos | `none` schaltet den Mehr-Infos-Dialog beim Antippen ab |
 
 ### Farbschwellen
@@ -98,6 +101,50 @@ thresholds:
   - value: 40
     color: "#8d6e63"   # braun ab 40 %
 ```
+
+### Zusatzwerte (`extras`)
+
+Beliebige weitere Sensoren auf der Karte zeigen, so viele du willst. Was sie messen, ist der Karte egal: Temperatur, Leitwert, pH, Druck, Salzgehalt, sogar ein Text-Zustand.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.aquarium_fuellstand
+extras:
+  - entity: sensor.aquarium_temperatur
+    icon: mdi:thermometer
+    decimals: 1
+  - entity: sensor.aquarium_leitwert
+    name: Leitwert
+    icon: mdi:flash
+  - sensor.aquarium_ph            # Kurzform: nur die Entität
+```
+
+| Option je Eintrag | Standard | Beschreibung |
+| --- | --- | --- |
+| `entity` | **Pflicht** | Beliebige Entität |
+| `name` | – | Beschriftung im Chip. Ohne `name` und ohne `icon` wird der Anzeigename gezeigt |
+| `icon` | Symbol der Entität | Jedes `mdi:`-Symbol, `none` blendet es aus |
+| `attribute` | – | Dieses Attribut statt des Zustands lesen |
+| `unit` | Einheit der Entität | Einheit überschreiben |
+| `decimals` | automatisch | Nachkommastellen |
+| `thresholds` | – | Gleiches Format wie oben; färbt das Symbol im Chip |
+| `color_by` | `false` | `true`: Die Flüssigkeitsfarbe richtet sich nach diesem Wert und seinen `thresholds` (statt nach dem Füllstand) |
+
+Beispiel: Das Wasser wird von blau zu rot, wenn es warm wird.
+
+```yaml
+extras:
+  - entity: sensor.wassertemperatur
+    icon: mdi:thermometer
+    color_by: true
+    thresholds:
+      - value: 0
+        color: "#2196f3"
+      - value: 26
+        color: "#e53935"
+```
+
+Antippen eines Chips öffnet den Mehr-Infos-Dialog dieses Sensors. Im visuellen Editor: **Zusatzwerte → + Wert hinzufügen**.
 
 Weitere Beispiele liegen in [`examples/`](examples/).
 
@@ -125,7 +172,7 @@ bubbles: true
 
 ## Versionen
 
-Die Karte zählt in kleinen 0.x-Schritten (0.1.0 → 0.1.1 → …). Siehe [CHANGELOG.md](CHANGELOG.md).
+Die Karte zählt in kleinen 0.x-Schritten (0.1.0 → 0.1.1 → 0.2.0 → …). Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Lizenz
 

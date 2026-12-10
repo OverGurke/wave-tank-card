@@ -1,0 +1,24 @@
+# Additional values / Zusatzwerte (temperature, conductivity / Leitwert, pH, ...)
+type: custom:wave-tank-card
+entity: sensor.aquarium_level
+name: Aquarium
+shape: tank
+wave_style: realistic
+extras_position: below     # below | inside
+extras:
+  - entity: sensor.aquarium_temperature
+    icon: mdi:thermometer
+    decimals: 1
+    color_by: true           # liquid color follows the temperature
+    thresholds:
+      - value: 0
+        color: "#2196f3"     # blue / blau
+      - value: 26
+        color: "#e53935"     # red from 26 °C / rot ab 26 °C
+  - entity: sensor.aquarium_conductivity
+    name: Leitwert
+    icon: mdi:flash
+    decimals: 0
+  - entity: sensor.aquarium_ph
+    name: pH
+    decimals: 1

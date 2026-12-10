@@ -20,6 +20,7 @@ An animated liquid level card for Home Assistant. A container (tank, cylinder, r
 - Five container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank)
 - Fixed color or color thresholds (e.g. red when the oil tank is almost empty)
 - Show the value, the percentage, or both, inside or below the container
+- Any number of additional values from other sensors as small chips (e.g. water temperature, conductivity, pH, pressure); one of them can drive the liquid color
 - Visual editor in the dashboard UI (German and English labels)
 - Light and dark themes, respects `prefers-reduced-motion`
 - Works in masonry and sections dashboards
@@ -79,6 +80,8 @@ entity: sensor.water_tank_level
 | `show_value` | boolean | `true` | Show the value |
 | `display` | string | `value` | `value`, `percent`, `both` |
 | `value_position` | string | `inside` | `inside` or `below` the container |
+| `extras` | list | – | Additional values, see below |
+| `extras_position` | string | `below` | `below` the container or `inside` it (under the value) |
 | `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
 
 ### Color thresholds
@@ -98,6 +101,50 @@ thresholds:
   - value: 40
     color: "#8d6e63"   # brown from 40 %
 ```
+
+### Additional values (`extras`)
+
+Show any other sensors on the card, as many as you like. The card does not care what they measure: temperature, conductivity, pH, pressure, salinity, even a text state.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.aquarium_level
+extras:
+  - entity: sensor.aquarium_temperature
+    icon: mdi:thermometer
+    decimals: 1
+  - entity: sensor.aquarium_conductivity
+    name: Conductivity
+    icon: mdi:flash
+  - sensor.aquarium_ph            # short form: just the entity
+```
+
+| Option per entry | Default | Description |
+| --- | --- | --- |
+| `entity` | **required** | Any entity |
+| `name` | – | Label in the chip. Without `name` and `icon`, the friendly name is shown |
+| `icon` | entity icon | Any `mdi:` icon, `none` hides it |
+| `attribute` | – | Read this attribute instead of the state |
+| `unit` | entity unit | Override the unit |
+| `decimals` | automatic | Decimal places |
+| `thresholds` | – | Same format as above; colors the chip's icon |
+| `color_by` | `false` | `true`: the liquid color follows this value and its `thresholds` (instead of the fill level) |
+
+Example: the water turns from blue to red when it gets warm.
+
+```yaml
+extras:
+  - entity: sensor.water_temperature
+    icon: mdi:thermometer
+    color_by: true
+    thresholds:
+      - value: 0
+        color: "#2196f3"
+      - value: 26
+        color: "#e53935"
+```
+
+Tapping a chip opens that sensor's more-info dialog. In the visual editor, use **Additional values → + Add value**.
 
 More examples are in [`examples/`](examples/).
 
@@ -125,7 +172,7 @@ Open [`demo/index.html`](demo/index.html) in any browser to try the card without
 
 ## Versions
 
-The card uses small 0.x steps (0.1.0 → 0.1.1 → …). See [CHANGELOG.md](CHANGELOG.md).
+The card uses small 0.x steps (0.1.0 → 0.1.1 → 0.2.0 → …). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

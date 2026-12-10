@@ -25,3 +25,8 @@ show_name: true
 show_value: true
 display: both            # value | percent | both
 value_position: inside   # inside | below
+extras_position: below   # below | inside
+extras:                  # additional values / Zusatzwerte
+  - entity: sensor.oil_tank_temperature
+    icon: mdi:thermometer
+    decimals: 1
