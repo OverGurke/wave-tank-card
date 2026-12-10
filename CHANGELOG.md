@@ -2,6 +2,15 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.3.0
+
+- Free container size: `tank_width` / `tank_height` in px or % (the other side follows the shape's proportions; `tank_stretch: true` ignores them).
+- Container position: `tank_align` (`auto`, `left`, `center`, `right`, `custom`) and `tank_valign` (`top`, `middle`, `bottom`); `custom` uses `tank_x` / `tank_y` in %.
+- New position `beside` for the value and the additional values: placed next to the container with a gap, so nothing overlaps.
+- The container always stays inside the card; inside values move with it, values below follow it.
+- Visual editor: new fields below "Container shape / Behälterform".
+- Automatic is the default: existing configurations look exactly as before.
+
 ## 0.2.1
 
 - `value_position: custom` (editor: "Free position / Frei positionieren"): place the value anywhere on the card with `value_x` / `value_y` (percent of the card, 0–100) and an optional font size `value_size` (px). The value always stays inside the card and moves along when the card is resized.

@@ -19,7 +19,8 @@ Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylind
 - Füllstand folgt jeder numerischen Entität (oder einem ihrer Attribute), `min` / `max` einstellbar
 - Fünf Behälterformen: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder)
 - Feste Farbe oder Farbschwellen (z. B. rot, wenn der Öltank fast leer ist)
-- Anzeige von Wert, Prozent oder beidem, im oder unter dem Behälter oder frei auf der Karte (`value_position: custom`)
+- Anzeige von Wert, Prozent oder beidem, im, unter oder neben dem Behälter oder frei auf der Karte (`value_position: custom`)
+- Freie Behältergröße (px oder %) und Position (links / Mitte / rechts, oben / Mitte / unten oder frei X/Y); standardmäßig automatisch
 - Beliebig viele Zusatzwerte anderer Sensoren als kleine Chips (z. B. Wassertemperatur, Leitwert, pH, Druck); einer davon kann die Flüssigkeitsfarbe steuern
 - Visueller Editor im Dashboard (deutsche und englische Beschriftung)
 - Helles und dunkles Theme, beachtet `prefers-reduced-motion`
@@ -79,11 +80,11 @@ entity: sensor.wassertank_fuellstand
 | `show_name` | Ja/Nein | `true` | Titel anzeigen |
 | `show_value` | Ja/Nein | `true` | Wert anzeigen |
 | `display` | Text | `value` | `value` (Wert), `percent` (Prozent), `both` (beides) |
-| `value_position` | Text | `inside` | `inside` (im Behälter), `below` (darunter) oder `custom` (frei, siehe unten) |
+| `value_position` | Text | `inside` | `inside` (im Behälter), `below` (darunter), `beside` (daneben) oder `custom` (frei, siehe unten) |
 | `value_x` / `value_y` | Zahl | `50` / `50` | Bei `custom`: Position in % der Karte (0 = links/oben, 100 = rechts/unten) |
 | `value_size` | Zahl | automatisch | Bei `custom`: Schriftgröße des Werts in px |
 | `extras` | Liste | – | Zusatzwerte, siehe unten |
-| `extras_position` | Text | `below` | `below` (unter dem Behälter), `inside` (im Behälter, unter dem Wert) oder `custom` (frei) |
+| `extras_position` | Text | `below` | `below` (unter dem Behälter), `inside` (im Behälter, unter dem Wert), `beside` (daneben) oder `custom` (frei) |
 | `extras_x` / `extras_y` | Zahl | `50` / `100` | Bei `custom`: Position der Chips in % der Karte |
 | `tap_action` | Text | Mehr-Infos | `none` schaltet den Mehr-Infos-Dialog beim Antippen ab |
 
@@ -172,6 +173,39 @@ extras:
 ```
 
 Im visuellen Editor: **Position des Werts → Frei positionieren**, darunter erscheinen Schieberegler für die Position und ein Feld für die Schriftgröße.
+
+### Größe und Position des Behälters
+
+Standardmäßig (automatisch) füllt der Behälter den freien Platz, behält seine Proportionen und sitzt in der Mitte, genau wie in früheren Versionen. Mit diesen Optionen lässt sich das ändern:
+
+| Option | Typ | Standard | Beschreibung |
+| --- | --- | --- | --- |
+| `tank_width` / `tank_height` | Zahl oder Text | automatisch | Größe des Behälters: px (`120`) oder % der Behälterfläche (`"60%"`). Ist nur eins gesetzt, folgt das andere den Proportionen der Form |
+| `tank_align` | Text | `auto` | `auto`, `left` (links), `center` (Mitte), `right` (rechts) oder `custom` (frei mit `tank_x` / `tank_y`) |
+| `tank_valign` | Text | `middle` | `top` (oben), `middle` (Mitte), `bottom` (unten) |
+| `tank_x` / `tank_y` | Zahl | `50` / `50` | Bei `tank_align: custom`: Position in % des freien Platzes (0 = links/oben, 100 = rechts/unten) |
+| `tank_stretch` | Ja/Nein | `false` | Behälter genau auf `tank_width` × `tank_height` strecken, statt die Proportionen zu behalten |
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.water_tank
+height: 220              # Höhe der Behälterfläche in px
+tank_width: "45%"        # oder px, z. B. 120
+tank_align: left         # auto | left | center | right | custom
+tank_valign: bottom      # top | middle | bottom
+value_position: beside   # Wert neben dem Behälter
+extras_position: beside
+extras:
+  - entity: sensor.water_temperature
+```
+
+- Größen in px (`120`) oder Prozent der Behälterfläche (`"60%"`). Mit nur Breite oder nur Höhe folgt das andere den Proportionen. Mit beiden passt sich der Behälter in dieses Feld ein (oder füllt es mit `tank_stretch: true` genau aus).
+- Der Behälter bleibt immer in der Karte: zu große Werte werden verkleinert, die Position bezieht sich auf den restlichen Platz (0 % = linker / oberer Rand, 100 % = rechter / unterer Rand).
+- `beside` setzt Wert und/oder Chips mit 12 px Abstand in den größeren freien Bereich neben den Behälter, senkrecht mittig zu ihm. Mit `beside` und `tank_align: auto` rückt der Behälter nach links und lässt rechts Platz.
+- Werte `inside` wandern mit dem Behälter, Werte `below` folgen ihm waagerecht.
+- Die Kartenbreite kommt vom Dashboard (Spalten im Sections-Dashboard), die Höhe der Behälterfläche von `height`.
+
+Im visuellen Editor stehen die Felder direkt unter **Behälterform**. Die Vorschau im Editor zeigt das Ergebnis sofort.
 
 ### Theme-Anpassung
 

@@ -19,7 +19,8 @@ An animated liquid level card for Home Assistant. A container (tank, cylinder, r
 - Fill level follows any numeric entity (or one of its attributes), with configurable `min` / `max`
 - Five container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank)
 - Fixed color or color thresholds (e.g. red when the oil tank is almost empty)
-- Show the value, the percentage, or both, inside or below the container, or anywhere on the card (`value_position: custom`)
+- Show the value, the percentage, or both, inside, below or next to the container, or anywhere on the card (`value_position: custom`)
+- Free container size (px or %) and position (left / center / right, top / middle / bottom, or free X/Y); automatic by default
 - Any number of additional values from other sensors as small chips (e.g. water temperature, conductivity, pH, pressure); one of them can drive the liquid color
 - Visual editor in the dashboard UI (German and English labels)
 - Light and dark themes, respects `prefers-reduced-motion`
@@ -79,12 +80,17 @@ entity: sensor.water_tank_level
 | `show_name` | boolean | `true` | Show the title |
 | `show_value` | boolean | `true` | Show the value |
 | `display` | string | `value` | `value`, `percent`, `both` |
-| `value_position` | string | `inside` | `inside` or `below` the container, or `custom` (free position, see below) |
+| `value_position` | string | `inside` | `inside`, `below` or `beside` (next to) the container, or `custom` (free position, see below) |
 | `value_x` / `value_y` | number | `50` / `50` | With `custom`: position in % of the card (0 = left/top, 100 = right/bottom) |
 | `value_size` | number | automatic | With `custom`: font size of the value in px |
 | `extras` | list | – | Additional values, see below |
-| `extras_position` | string | `below` | `below` the container, `inside` it (under the value), or `custom` |
+| `extras_position` | string | `below` | `below` the container, `inside` it (under the value), `beside` it, or `custom` |
 | `extras_x` / `extras_y` | number | `50` / `100` | With `custom`: position of the chips in % of the card |
+| `tank_width` / `tank_height` | number or string | automatic | Size of the container: px (`120`) or % of the container area (`"60%"`). If only one is set, the other follows the shape's proportions |
+| `tank_align` | string | `auto` | `auto`, `left`, `center`, `right`, or `custom` (free position with `tank_x` / `tank_y`) |
+| `tank_valign` | string | `middle` | `top`, `middle`, `bottom` |
+| `tank_x` / `tank_y` | number | `50` / `50` | With `tank_align: custom`: position in % of the free space (0 = left/top, 100 = right/bottom) |
+| `tank_stretch` | boolean | `false` | Stretch the container to exactly `tank_width` × `tank_height` instead of keeping its proportions |
 | `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
 
 ### Color thresholds
@@ -172,6 +178,31 @@ extras:
 ```
 
 In the visual editor, pick **Value position → Free position**; sliders for the position and a font size field appear below.
+
+### Container size and position
+
+By default (automatic) the container fills the free space, keeps its proportions and sits in the middle, exactly as in earlier versions. Set any of the options below to change that:
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.water_tank
+height: 220              # card area height in px
+tank_width: "45%"        # or px, e.g. 120
+tank_align: left         # auto | left | center | right | custom
+tank_valign: bottom      # top | middle | bottom
+value_position: beside   # value next to the container
+extras_position: beside
+extras:
+  - entity: sensor.water_temperature
+```
+
+- Sizes are px (`120`) or percent of the container area (`"60%"`). With only one of width / height the other follows the shape's proportions. With both, the container fits into that box (or fills it exactly with `tank_stretch: true`).
+- The container is always kept inside the card: too large sizes are reduced, and the position is measured within the remaining space (0 % = left / top edge, 100 % = right / bottom edge).
+- `beside` places the value and/or chips in the larger free space next to the container, with a 12 px gap, vertically centered on it. With `beside` and `tank_align: auto` the container moves to the left and leaves room on the right.
+- `inside` values move with the container; `below` values follow it horizontally.
+- The card width comes from the dashboard (columns in a sections dashboard); the card area height is `height`.
+
+In the visual editor these fields are right below **Container shape**. The editor preview shows the result immediately.
 
 ### Theming
 

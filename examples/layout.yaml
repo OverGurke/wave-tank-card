@@ -1,0 +1,16 @@
+# Container size & position / Größe & Position des Behälters (0.3.0)
+type: custom:wave-tank-card
+entity: sensor.water_tank
+name: Wassertank
+height: 220
+tank_width: "45%"        # px (120) or % / px (120) oder %
+tank_align: left         # auto | left | center | right | custom (tank_x / tank_y)
+tank_valign: middle      # top | middle | bottom
+value_position: beside   # inside | below | beside | custom
+extras_position: beside  # below | inside | beside | custom
+extras:
+  - entity: sensor.water_temperature
+    icon: mdi:thermometer
+    decimals: 1
+  - entity: sensor.water_conductivity
+    name: Leitwert

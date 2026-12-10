@@ -33,7 +33,7 @@
 <body>
 <header>
   <h1>Wave Tank Card</h1>
-  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.2.1 / new in 0.2.1: Wert und Zusatzwerte frei auf der Karte platzieren (<code>value_position: custom</code>).</p>
+  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.3.0 / new in 0.3.0: Größe und Position des Behälters frei wählbar (<code>tank_width</code>, <code>tank_height</code>, <code>tank_align</code>), Werte neben dem Behälter (<code>beside</code>).</p>
 </header>
 <div class="controls">
   <label>Wassertank <input type="range" id="s_water" min="0" max="5000" step="10" value="3200"> <span id="v_water"></span></label>
@@ -70,7 +70,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.2.1";
+const CARD_VERSION = "0.3.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -155,11 +155,25 @@ const DEFAULTS = {
   show_value: true,
   display: "value", // value | percent | both
   value_position: "inside", // inside | below | custom
-  extras_position: "below", // below | inside | custom
+  extras_position: "below", // below | inside | beside | custom
+  tank_align: "auto", // auto | left | center | right | custom
+  tank_valign: "middle", // top | middle | bottom
 };
 
-const VALUE_POS = ["inside", "below", "custom"];
-const EXTRA_POS = ["below", "inside", "custom"];
+const VALUE_POS = ["inside", "below", "beside", "custom"];
+const EXTRA_POS = ["below", "inside", "beside", "custom"];
+const TANK_ALIGN = ["auto", "left", "center", "right", "custom"];
+const TANK_VALIGN = ["top", "middle", "bottom"];
+const GAP = 12; // px between the container and values next to it
+
+/** Parse a size: 120, "120", "120px" -> {v:120}; "60%" -> {v:60, pct:true}; anything else -> null. */
+const parseSize = (v) => {
+  if (v === undefined || v === null || v === "") return null;
+  const m = String(v).trim().match(/^(\d+(?:[.,]\d+)?)\s*(px|%)?$/i);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(",", "."));
+  return n > 0 ? { v: n, pct: m[2] === "%" } : null;
+};
 
 /** Clamp a percentage (0..100) with a fallback. */
 const pct = (v, fallback) => Math.max(0, Math.min(100, num(v, fallback)));
@@ -239,6 +253,21 @@ const I18N = {
     value_size: "Value: font size (px, empty = automatic)",
     extras_x: "Additional values: horizontal position (%)",
     extras_y: "Additional values: vertical position (%)",
+    beside: "Next to the container",
+    tank_width: "Container width (px or %, empty = automatic)",
+    tank_height: "Container height (px or %, empty = automatic)",
+    tank_align: "Container: horizontal alignment",
+    tank_valign: "Container: vertical alignment",
+    tank_stretch: "Stretch container (ignore proportions)",
+    tank_x: "Container: horizontal position (%)",
+    tank_y: "Container: vertical position (%)",
+    auto: "Automatic",
+    left: "Left",
+    center: "Center",
+    right: "Right",
+    top: "Top",
+    middle: "Middle",
+    bottom: "Bottom",
   },
   de: {
     unavailable: "nicht verfügbar",
@@ -292,6 +321,21 @@ const I18N = {
     value_size: "Wert: Schriftgröße (px, leer = automatisch)",
     extras_x: "Zusatzwerte: Position waagerecht (%)",
     extras_y: "Zusatzwerte: Position senkrecht (%)",
+    beside: "Neben dem Behälter",
+    tank_width: "Behälter: Breite (px oder %, leer = automatisch)",
+    tank_height: "Behälter: Höhe (px oder %, leer = automatisch)",
+    tank_align: "Behälter: waagerecht ausrichten",
+    tank_valign: "Behälter: senkrecht ausrichten",
+    tank_stretch: "Behälter strecken (Proportionen ignorieren)",
+    tank_x: "Behälter: Position waagerecht (%)",
+    tank_y: "Behälter: Position senkrecht (%)",
+    auto: "Automatisch",
+    left: "Links",
+    center: "Mitte",
+    right: "Rechts",
+    top: "Oben",
+    middle: "Mitte",
+    bottom: "Unten",
   },
 };
 
@@ -387,11 +431,24 @@ class WaveTankCard extends HTMLElement {
     if (cfg.value_size !== null) cfg.value_size = Math.max(8, Math.min(200, cfg.value_size));
     cfg.extras_x = pct(cfg.extras_x, 50);
     cfg.extras_y = pct(cfg.extras_y, 100);
+    if (!TANK_ALIGN.includes(cfg.tank_align)) cfg.tank_align = "auto";
+    if (!TANK_VALIGN.includes(cfg.tank_valign)) cfg.tank_valign = "middle";
+    cfg.tank_x = pct(cfg.tank_x, 50);
+    cfg.tank_y = pct(cfg.tank_y, 50);
+    cfg.tank_stretch = cfg.tank_stretch === true || cfg.tank_stretch === "true";
+    cfg._tw = parseSize(cfg.tank_width);
+    cfg._th = parseSize(cfg.tank_height);
     cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
       .map((e) => (typeof e === "string" ? { entity: e } : e))
       .filter((e) => e && typeof e === "object" && e.entity)
       .map((e) => ({ ...e, thresholds: normThresholds(e.thresholds) }));
     this._colorExtra = cfg.extras.find((e) => e.color_by === true || e.color_by === "true") || null;
+    cfg._beside = (cfg.show_value && cfg.value_position === "beside") || (cfg.extras.length > 0 && cfg.extras_position === "beside");
+    // Layout engine only when something differs from the classic centred, auto-sized container,
+    // so existing configurations render exactly as before.
+    cfg._layout =
+      cfg._beside || cfg._tw || cfg._th || cfg.tank_stretch ||
+      ["left", "right", "custom"].includes(cfg.tank_align) || (cfg.tank_align !== "custom" && cfg.tank_valign !== "middle");
     this._config = cfg;
     this._build();
     this._lastKey = null;
@@ -432,6 +489,7 @@ class WaveTankCard extends HTMLElement {
       this._io.observe(this);
     }
     this._syncLoop();
+    this._observe();
   }
 
   disconnectedCallback() {
@@ -439,6 +497,10 @@ class WaveTankCard extends HTMLElement {
     if (this._io) {
       this._io.disconnect();
       this._io = null;
+    }
+    if (this._ro) {
+      this._ro.disconnect();
+      this._ro = null;
     }
     this._visible = undefined;
     this._syncLoop();
@@ -525,6 +587,8 @@ class WaveTankCard extends HTMLElement {
     const extrasFree = c.extras.length > 0 && c.extras_position === "custom";
     const valueIn = c.show_value && c.value_position === "inside";
     const valueFree = c.show_value && c.value_position === "custom";
+    const valueSide = c.show_value && c.value_position === "beside";
+    const extrasSide = c.extras.length > 0 && c.extras_position === "beside";
     // Free placement: x/y in % of the card. The anchor moves with the position (0 = left/top edge,
     // 100 = right/bottom edge), so the block always stays inside the card.
     const free = (x, y, cls, inner) => {
@@ -568,7 +632,21 @@ class WaveTankCard extends HTMLElement {
           justify-content: center;
           container-type: inline-size;
         }
+        .tank { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
         svg { height: 100%; max-width: 100%; overflow: visible; }
+        .layout .tank { inset: auto; container-type: inline-size; }
+        .layout:not(.ready) .tank, .layout:not(.ready) .side { visibility: hidden; }
+        .layout svg { width: 100%; max-width: none; display: block; }
+        .stretch .glass { vector-effect: non-scaling-stroke; }
+        .stretch .glass * { vector-effect: non-scaling-stroke; }
+        .layout .tank .value { font-size: clamp(1.1em, 25cqi, 2em); }
+        .label.side { inset: auto; box-sizing: border-box; padding: 0 2px; max-height: 100%; }
+        .label.side .extras { margin-top: 8px; }
+        .label.side .extras:first-child { margin-top: 0; }
+        .label.side > * { max-width: 100%; box-sizing: border-box; }
+        .label.side .chip { min-width: 0; flex-wrap: wrap; justify-content: center; row-gap: 0; border-radius: 12px; }
+        .label.side .chip .n { min-width: 0; max-width: 100%; }
+        .label.side .chip .v { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
         .glass { fill: var(--wtc-glass, rgba(127,127,127,0.08)); stroke: var(--wtc-stroke, var(--divider-color, rgba(127,127,127,0.5))); stroke-width: 3; }
         .gloss { fill: #fff; opacity: 0.12; pointer-events: none; }
         .level { transition: transform 1.4s cubic-bezier(.25,.8,.3,1); }
@@ -646,8 +724,9 @@ class WaveTankCard extends HTMLElement {
       </style>
       <ha-card>
         ${c.show_name ? `<div class="name"></div>` : ""}
-        <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""}">
-          <svg viewBox="-4 -4 ${s.w + 8} ${s.h + 8}" preserveAspectRatio="xMidYMid meet" role="img">
+        <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""} ${c._layout ? "layout" : ""} ${c.tank_stretch ? "stretch" : ""}">
+          <div class="tank">
+          <svg viewBox="-4 -4 ${s.w + 8} ${s.h + 8}" preserveAspectRatio="${c.tank_stretch ? "none" : "xMidYMid meet"}" role="img">
             <defs>
               <clipPath id="clip-${id}">${s.clip}</clipPath>
               ${defs}
@@ -664,9 +743,11 @@ class WaveTankCard extends HTMLElement {
             </g>
           </svg>
           ${valueIn || extrasIn ? `<div class="label">${valueIn ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
+          </div>
+          ${valueSide || extrasSide ? `<div class="label side">${valueSide ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasSide ? extras : ""}</div>` : ""}
         </div>
         ${c.show_value && c.value_position === "below" ? `<div class="label below"><div class="value"></div><div class="sub"></div></div>` : ""}
-        ${c.extras.length && !extrasIn && !extrasFree ? extras : ""}
+        ${c.extras.length && !extrasIn && !extrasFree && !extrasSide ? extras.replace('class="extras"', 'class="extras under"') : ""}
         ${valueFree || extrasFree ? `<div class="free-area">${valueFree ? free(c.value_x, c.value_y, "fv", `<div class="value"></div><div class="sub"></div>`) : ""}${extrasFree ? free(c.extras_x, c.extras_y, "fe", extras) : ""}</div>` : ""}
       </ha-card>
     `;
@@ -674,6 +755,10 @@ class WaveTankCard extends HTMLElement {
     const q = (sel) => this.shadowRoot.querySelector(sel);
     this._els = {
       card: q("ha-card"),
+      vessel: q(".vessel"),
+      tank: q(".tank"),
+      side: q(".label.side"),
+      under: [q(".label.below"), q(".extras.under")].filter(Boolean),
       name: q(".name"),
       level: q(".level"),
       back: q(".wave.back"),
@@ -700,6 +785,70 @@ class WaveTankCard extends HTMLElement {
     this._setLevel(0, false);
     if (js) this._frame(0); // draw a first (or the only, when still) frame
     this._syncLoop();
+    this._observe();
+  }
+
+  /* ---------- container size & position ---------- */
+
+  _observe() {
+    if (this._ro) {
+      this._ro.disconnect();
+      this._ro = null;
+    }
+    if (!this._config?._layout || !this._els || !this._connected) return;
+    if ("ResizeObserver" in window) {
+      this._ro = new ResizeObserver(() => this._layout());
+      this._ro.observe(this._els.vessel);
+    }
+    this._layout();
+  }
+
+  /** Size and place the container inside the free area, and put "beside" values next to it. */
+  _layout() {
+    const c = this._config;
+    const el = this._els;
+    if (!c?._layout || !el?.tank) return;
+    const W = el.vessel.clientWidth;
+    const H = el.vessel.clientHeight;
+    if (!W || !H) return;
+    const s = SHAPES[c.shape];
+    const ratio = (s.w + 8) / (s.h + 8);
+    const res = (sz, full) => (sz ? (sz.pct ? (full * sz.v) / 100 : sz.v) : null);
+    const tw = res(c._tw, W);
+    const th = res(c._th, H);
+    // Automatic width leaves room for values next to the container.
+    const sideMin = el.side ? Math.min(220, Math.max(90, W * 0.4)) : 0;
+    const autoW = el.side ? Math.max(40, W - sideMin - GAP) : W;
+    let w = Math.max(20, Math.min(tw ?? autoW, W));
+    let h = Math.max(20, Math.min(th ?? H, H));
+    if (!c.tank_stretch) {
+      w = Math.min(w, h * ratio);
+      h = w / ratio;
+    }
+    let align = c.tank_align;
+    if (align === "auto") align = el.side ? "left" : "center";
+    const fx = align === "custom" ? c.tank_x / 100 : align === "left" ? 0 : align === "right" ? 1 : 0.5;
+    const fy = align === "custom" ? c.tank_y / 100 : c.tank_valign === "top" ? 0 : c.tank_valign === "bottom" ? 1 : 0.5;
+    const x = (W - w) * fx;
+    const y = (H - h) * fy;
+    Object.assign(el.tank.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+
+    if (el.side) {
+      const left = x - GAP;
+      const right = W - x - w - GAP;
+      const onRight = right >= left;
+      let sw = Math.max(onRight ? right : left, Math.min(W, 60));
+      const sx = onRight ? Math.min(x + w + GAP, W - sw) : Math.max(0, x - GAP - sw);
+      Object.assign(el.side.style, { left: `${sx}px`, width: `${sw}px` });
+      // Vertically centred on the container, but always inside the card.
+      const sh = el.side.offsetHeight;
+      el.side.style.top = `${Math.max(0, Math.min(H - sh, y + h / 2 - sh / 2))}px`;
+    }
+    // "below" value and chips follow the container horizontally.
+    const uw = Math.min(W, Math.max(w, 200));
+    const ux = Math.max(0, Math.min(W - uw, x + w / 2 - uw / 2));
+    for (const u of el.under) Object.assign(u.style, { alignSelf: "flex-start", marginLeft: `${ux}px`, width: `${uw}px`, boxSizing: "border-box" });
+    el.vessel.classList.add("ready");
   }
 
   /* ---------- realistic: frame-by-frame waves and bubbles ---------- */
@@ -1046,6 +1195,28 @@ class WaveTankCardEditor extends HTMLElement {
         type: "grid",
         name: "",
         schema: [
+          { name: "tank_width", selector: { text: {} } },
+          { name: "tank_height", selector: { text: {} } },
+          {
+            name: "tank_align",
+            selector: { select: { mode: "dropdown", options: TANK_ALIGN.map((v) => ({ value: v, label: L(v) })) } },
+          },
+          ...(this._config.tank_align === "custom"
+            ? []
+            : [{ name: "tank_valign", selector: { select: { mode: "dropdown", options: TANK_VALIGN.map((v) => ({ value: v, label: L(v) })) } } }]),
+          { name: "tank_stretch", selector: { boolean: {} } },
+        ],
+      },
+      ...(this._config.tank_align === "custom"
+        ? [
+            { name: "tank_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+            { name: "tank_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
+          ]
+        : []),
+      {
+        type: "grid",
+        name: "",
+        schema: [
           {
             name: "wave_style",
             selector: { select: { mode: "dropdown", options: WAVE_STYLES.map((v) => ({ value: v, label: L(v) })) } },
@@ -1208,6 +1379,7 @@ class WaveTankCardEditor extends HTMLElement {
       const free = {};
       if (this._config.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
       if (this._config.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
+      if (this._config.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
       this._form.data = { ...DEFAULTS, ...free, ...this._config };
     }
 
@@ -1447,6 +1619,14 @@ const configs = [
     value_position: "custom", value_x: 0, value_y: 45, value_size: 34, extras_position: "custom", extras_x: 100, extras_y: 100, extras: [
       { entity: "sensor.temperatur", icon: "mdi:thermometer", decimals: 1 },
       { entity: "sensor.ph", name: "pH", decimals: 1 } ] },
+  { type: "custom:wave-tank-card", entity: "sensor.aquarium", name: "Neu: Behälter links, Werte daneben", shape: "tank", tank_width: "40%",
+    value_position: "beside", extras_position: "beside", extras: [
+      { entity: "sensor.temperatur", icon: "mdi:thermometer", decimals: 1 },
+      { entity: "sensor.leitwert", name: "Leitwert", icon: "mdi:flash", decimals: 0 } ] },
+  { type: "custom:wave-tank-card", entity: "sensor.zisterne", name: "Neu: rund, rechts unten, 70 %", shape: "round", color: "#26a69a",
+    tank_height: "70%", tank_align: "right", tank_valign: "bottom", value_position: "beside", display: "both" },
+  { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: breit gestreckt", shape: "tank", min: 0, max: 5000, decimals: 0, color: "#039be5",
+    height: 140, tank_width: "100%", tank_height: "100%", tank_stretch: true },
   { type: "custom:wave-tank-card", entity: "sensor.offline", shape: "tank" },
 ];
 
