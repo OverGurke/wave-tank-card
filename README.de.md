@@ -10,27 +10,34 @@
 Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylinder, rund oder Flasche) füllt sich passend zu einem Sensorwert, und die Oberfläche bewegt sich in sanften Wellen.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
-  <img src="docs/preview-light.png" alt="Wave Tank Card: Tank, liegender Zylinder nach Volumen, runde Form und Flasche">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark-de.png">
+  <img src="docs/preview-light-de.png" alt="Wave Tank Card: Tank, liegender Zylinder nach Volumen, runde Form und Flasche">
 </picture>
 
 Zusatzwerte als Chips, Werte neben dem Behälter und frei positionierte Werte:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/extras-dark.png">
-  <img src="docs/extras-light.png" alt="Wave Tank Card mit Zusatzwerten (Temperatur, Leitwert, pH), Werten neben dem Behälter und frei positionierten Werten">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/extras-dark-de.png">
+  <img src="docs/extras-light-de.png" alt="Wave Tank Card mit Zusatzwerten (Temperatur, Leitwert, pH), Werten neben dem Behälter und frei positionierten Werten">
 </picture>
 
 Design-Stile `calm`, `neon` und `glass` (für dunkle Dashboards, Farben aus der Flüssigkeitsfarbe abgeleitet):
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/designs-dark.png">
-  <img src="docs/designs-light.png" alt="Wave Tank Card ohne Design und mit den Designs calm, neon und glass">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/designs-dark-de.png">
+  <img src="docs/designs-light-de.png" alt="Wave Tank Card ohne Design und mit den Designs calm, neon und glass">
+</picture>
+
+Markierungen, Skala, Alarm und Trend:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/features-dark-de.png">
+  <img src="docs/features-light-de.png" alt="Wave Tank Card mit Markierungslinien, Skala, Alarm (pulsierender roter Rand) und Trendanzeige">
 </picture>
 
 Realistische Wellen und aufsteigende Blasen:
 
-<img src="docs/waves.gif" alt="Animierte Wellen und aufsteigende Blasen" width="600">
+<img src="docs/waves-de.gif" alt="Animierte Wellen und aufsteigende Blasen" width="600">
 
 ## Funktionen
 
@@ -44,7 +51,8 @@ Realistische Wellen und aufsteigende Blasen:
 - Freie Behältergröße (px oder %) und Position (links / Mitte / rechts, oben / Mitte / unten oder frei X/Y); standardmäßig automatisch
 - Beliebig viele Zusatzwerte anderer Sensoren als kleine Chips (z. B. Wassertemperatur, Leitwert, pH, Druck); einer davon kann die Flüssigkeitsfarbe steuern
 - Optionale Dashboard-Designs `calm`, `neon` und `glass`: getönte Kachel, Leuchten, Lichteffekte, alles aus der Flüssigkeitsfarbe abgeleitet
-- Visueller Editor im Dashboard (deutsche und englische Beschriftung)
+- Markierungslinien bei festen Werten oder einem zweiten Sensor, Messbecher-Skala, Alarm (pulsierender Rand) und Änderungs-Trend aus dem Verlauf
+- Visueller Editor im Dashboard (deutsche und englische Beschriftung); jede Funktion hat einen kleinen Schalter, ihre Einstellungen bleiben bis dahin verborgen
 - Helles und dunkles Theme, beachtet `prefers-reduced-motion`
 - Funktioniert in Masonry- und Abschnitts-Dashboards
 
@@ -113,6 +121,10 @@ entity: sensor.wassertank_fuellstand
 | `extras` | Liste | – | Zusatzwerte, siehe unten |
 | `extras_position` | Text | `below` | `below` (unter dem Behälter), `inside` (im Behälter, unter dem Wert), `beside` (daneben) oder `custom` (frei) |
 | `extras_x` / `extras_y` | Zahl | `50` / `100` | Bei `custom`: Position der Chips in % der Karte |
+| `markers` | Liste | – | Linien bei Werten, siehe [Markierungen](#markierungen) |
+| `alert` | Objekt | – | Pulsierender Rand unter / über einer Grenze, siehe [Alarm](#alarm) |
+| `scale` | `true` oder Objekt | – | Teilstriche und Zahlen, siehe [Skala](#skala) |
+| `trend` | Text oder Objekt | – | Änderung über einen Zeitraum, siehe [Trend](#trend) |
 | `tap_action` | Text | Mehr-Infos | `none` schaltet den Mehr-Infos-Dialog beim Antippen ab |
 
 ### Farbschwellen
@@ -275,7 +287,7 @@ So wird gerechnet:
 
 ```yaml
 type: custom:wave-tank-card
-entity: sensor.solar_prognose_heute
+entity: sensor.heizoel_fuellstand
 color: "#f5a300"
 design: neon
 glow: 0.8        # 0 bis 1 (neon)
@@ -286,6 +298,76 @@ tile: true       # false = transparente Karte, z. B. in einer eigenen Kachel
 - Funktioniert mit allen Formen, Wellen-Stilen, Zusatzwerten und den freien Layout-Optionen. Ohne `design` sieht die Karte exakt aus wie bisher.
 - Für dunkle Themes gedacht. In hellen Themes werden die Effekte automatisch dezenter (dort passt `calm` gut).
 - Beachtet `prefers-reduced-motion`. Auf schwachen Wandtablets `glow: 0` (schaltet die Leucht-Animation ab) oder `shine: false` setzen.
+
+### Markierungen
+
+Linien im Behälter bei festen Werten oder bei einem zweiten Sensor, z. B. Mindestfüllstand oder Sollwert:
+
+```yaml
+markers:
+  - value: 4500            # fester Wert (Sensor-Einheit)
+    label: Max
+    color: "#e53935"
+    style: dashed          # dashed (Standard) | solid | dotted
+  - percent: 20            # Prozent des Bereichs min..max
+    label: Min
+  - entity: sensor.sollwert   # folgt einem anderen Sensor
+    attribute: level       # optional
+    label: Soll
+```
+
+| Option je Eintrag | Beschreibung |
+| --- | --- |
+| `value` / `percent` / `entity` | Position: Sensorwert, Prozent des Bereichs oder Wert einer anderen Entität (eines davon) |
+| `attribute` | Mit `entity`: dieses Attribut lesen |
+| `label` | Kleiner Text neben der Linie |
+| `color` | Beliebige CSS-Farbe (Standard: Textfarbe) |
+| `style` | `dashed` (gestrichelt), `solid` (durchgezogen), `dotted` (gepunktet) |
+
+Funktioniert in allen Formen. Mit `by_volume` folgt die Linie der Volumenkurve, genau wie der Füllstand. Linien außerhalb von `min`..`max` werden ausgeblendet.
+
+### Alarm
+
+```yaml
+alert:
+  below: 20        # Alarm unter diesem Wert (Sensor-Einheit)
+  above: 90        # und/oder über diesem Wert
+  percent: false   # true: Grenzen sind Prozent von min..max
+  color: "#ff9800" # Standard: var(--error-color)
+  icon: true       # Warnsymbol oben rechts
+```
+
+Liegt der Wert außerhalb der Grenzen, bekommt die Karte einen pulsierenden Rand und ein Warnsymbol. Funktioniert mit allen Designs; mit `prefers-reduced-motion` bleibt der Rand ohne Pulsieren an. Im visuellen Editor schaltest du den Alarm ab, indem du beide Grenzen leerst.
+
+### Skala
+
+```yaml
+scale: true        # 0, 25, 50, 75, 100 % des Bereichs
+# oder
+scale:
+  step: 1000       # Strich alle 1000 (Sensor-Einheit)
+  values: [0, 2500, 5000]   # alternativ feste Striche (Sensor-Einheit)
+  side: left       # left | right (Standard)
+  numbers: true    # false = nur Striche
+```
+
+Teilstriche und Zahlen sitzen am Innenrand des Behälters, wie bei einem Messbecher. Mit `by_volume` folgen die Striche der Volumenkurve. Ohne `step` / `values` sind die Zahlen Prozent, sonst Sensorwerte.
+
+### Trend
+
+```yaml
+trend: 24h         # 30m | 1h | 6h | 24h | 7d ...
+# oder
+trend:
+  period: 7d
+  unit: percent    # sensor (Standard, in der Einheit des Sensors) | percent (Prozent von min..max)
+```
+
+Zeigt z. B. `▲ +3 l · 24 h` unter dem Behälter: aktueller Wert minus Wert am Anfang des Zeitraums, aus dem Verlauf (Recorder) von Home Assistant. Der Verlauf wird erst abgefragt, wenn die Karte sichtbar ist, zwischengespeichert und alle paar Minuten aufgefrischt. Hat der Sensor für den Zeitraum keinen Verlauf (oder schließt der Recorder ihn aus), wird nichts angezeigt.
+
+### Visueller Editor
+
+Die Grundeinstellungen bleiben sichtbar. Jede Funktion (Design, Zusatzwerte, Markierungen, Alarm, Skala, Trend) hat einen kleinen Schalter; ihre Einstellungen erscheinen nur, solange der Schalter an ist, damit der Editor aufgeräumt bleibt. Der Schalter steuert nur, was der Editor zeigt: Ausschalten löscht oder deaktiviert die Einstellungen in deiner Konfiguration nicht. Die Schalter stehen automatisch auf „an“, wenn die Option schon gesetzt ist. Seltener gebrauchte Einstellungen (Attribut, Einheit, Nachkommastellen, Texte, Größe und Position, Wellen) stehen im aufklappbaren Bereich „Erweitert“.
 
 ### Theme-Anpassung
 

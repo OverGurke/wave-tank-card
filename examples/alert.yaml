@@ -1,0 +1,12 @@
+# Alert: pulsing border + warning icon / Alarm: pulsierender Rand + Warnsymbol
+type: custom:wave-tank-card
+entity: sensor.heating_oil_level
+name: Heating oil
+shape: cylinder
+color: "#8d6e63"
+alert:
+  below: 20              # alert below this value (sensor unit) / Alarm unter diesem Wert
+  # above: 90            # and/or above this value / und/oder darüber
+  # percent: true        # limits are percent of min..max instead of sensor units / Grenzen in Prozent
+  # color: "#ff9800"     # default: var(--error-color)
+  # icon: false          # hide the warning icon / Warnsymbol ausblenden

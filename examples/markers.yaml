@@ -1,0 +1,18 @@
+# Markers: lines at fixed values or at a second sensor / Markierungen: Linien bei festen Werten oder einem zweiten Sensor
+type: custom:wave-tank-card
+entity: sensor.water_tank_level
+name: Water tank
+min: 0
+max: 5000
+markers:
+  - value: 4500          # fixed value (sensor unit) / fester Wert
+    label: Max
+    color: "#e53935"
+    style: dashed        # dashed | solid | dotted
+  - percent: 20          # percent of the range / Prozent des Bereichs
+    label: Min
+    style: dotted
+  - entity: sensor.target_level   # follows another sensor / folgt einem anderen Sensor
+    label: Target
+    color: "#43a047"
+    style: solid

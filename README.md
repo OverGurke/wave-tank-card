@@ -28,6 +28,13 @@ Design styles `calm`, `neon` and `glass` (made for dark dashboards, colors deriv
   <img src="docs/designs-light.png" alt="Wave Tank Card without design and with the designs calm, neon and glass">
 </picture>
 
+Markers, scale, alert and trend:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/features-dark.png">
+  <img src="docs/features-light.png" alt="Wave Tank Card with marker lines, a scale, an alert (pulsing red border) and a trend indicator">
+</picture>
+
 Realistic waves and rising bubbles:
 
 <img src="docs/waves.gif" alt="Animated waves and rising bubbles" width="600">
@@ -44,7 +51,8 @@ Realistic waves and rising bubbles:
 - Free container size (px or %) and position (left / center / right, top / middle / bottom, or free X/Y); automatic by default
 - Any number of additional values from other sensors as small chips (e.g. water temperature, conductivity, pH, pressure); one of them can drive the liquid color
 - Optional dashboard designs `calm`, `neon` and `glass`: tinted card, glow, light effects, all derived from the liquid color
-- Visual editor in the dashboard UI (German and English labels)
+- Marker lines at fixed values or a second sensor, a measuring-cup scale, an alert (pulsing border) and a change trend from the history
+- Visual editor in the dashboard UI (German and English labels); every feature has a small switch and its settings stay hidden until it is on
 - Light and dark themes, respects `prefers-reduced-motion`
 - Works in masonry and sections dashboards
 
@@ -118,6 +126,10 @@ entity: sensor.water_tank_level
 | `tank_valign` | string | `middle` | `top`, `middle`, `bottom` |
 | `tank_x` / `tank_y` | number | `50` / `50` | With `tank_align: custom`: position in % of the free space (0 = left/top, 100 = right/bottom) |
 | `tank_stretch` | boolean | `false` | Stretch the container to exactly `tank_width` × `tank_height` instead of keeping its proportions |
+| `markers` | list | – | Lines at values, see [Markers](#markers) |
+| `alert` | object | – | Pulsing border below / above a limit, see [Alert](#alert) |
+| `scale` | `true` or object | – | Tick marks and numbers, see [Scale](#scale) |
+| `trend` | string or object | – | Change over a period, see [Trend](#trend) |
 | `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
 
 ### Color thresholds
@@ -272,7 +284,7 @@ How it is calculated:
 
 ```yaml
 type: custom:wave-tank-card
-entity: sensor.solar_forecast_today
+entity: sensor.heating_oil_level
 color: "#f5a300"
 design: neon
 glow: 0.8        # 0 to 1 (neon)
@@ -283,6 +295,76 @@ tile: true       # false = transparent card, e.g. inside your own tile
 - Works with all shapes, wave styles, additional values and the free layout options. Without `design` the card looks exactly as before.
 - Made for dark themes. In light themes the effects soften automatically (`calm` is a good choice there).
 - Respects `prefers-reduced-motion`. On weak wall tablets set `glow: 0` (turns the glow animation off) or `shine: false`.
+
+### Markers
+
+Lines inside the container at fixed values or at a second sensor, e.g. a minimum level or a setpoint:
+
+```yaml
+markers:
+  - value: 4500            # fixed value (sensor unit)
+    label: Max
+    color: "#e53935"
+    style: dashed          # dashed (default) | solid | dotted
+  - percent: 20            # percent of the range min..max
+    label: Min
+  - entity: sensor.target_level   # follows another sensor
+    attribute: level       # optional
+    label: Target
+```
+
+| Option per entry | Description |
+| --- | --- |
+| `value` / `percent` / `entity` | Position: sensor value, percent of the range, or the value of another entity (use one of them) |
+| `attribute` | With `entity`: read this attribute |
+| `label` | Small text next to the line |
+| `color` | Any CSS color (default: text color) |
+| `style` | `dashed`, `solid`, `dotted` |
+
+Works in all shapes. With `by_volume` the line position follows the volume mapping, just like the level. Lines outside `min`..`max` are hidden.
+
+### Alert
+
+```yaml
+alert:
+  below: 20        # alert below this value (sensor unit)
+  above: 90        # and/or above this value
+  percent: false   # true: limits are percent of min..max
+  color: "#ff9800" # default: var(--error-color)
+  icon: true       # warning icon top right
+```
+
+While the value is outside the limits the card has a pulsing border and a warning icon. Works with all designs; with `prefers-reduced-motion` the border stays on without pulsing. In the visual editor, clear both limits to turn the alert off.
+
+### Scale
+
+```yaml
+scale: true        # 0, 25, 50, 75, 100 % of the range
+# or
+scale:
+  step: 1000       # tick every 1000 (sensor unit)
+  values: [0, 2500, 5000]   # alternatively explicit ticks (sensor unit)
+  side: left       # left | right (default)
+  numbers: true    # false = ticks only
+```
+
+Tick marks and numbers sit at the inner edge of the container, like a measuring cup. With `by_volume` the ticks follow the volume mapping. Without `step` / `values` the numbers are percent, otherwise sensor values.
+
+### Trend
+
+```yaml
+trend: 24h         # 30m | 1h | 6h | 24h | 7d ...
+# or
+trend:
+  period: 7d
+  unit: percent    # sensor (default, in the sensor's unit) | percent (percent of min..max)
+```
+
+Shows e.g. `▲ +3 L · 24 h` below the container: the current value minus the value at the start of the period, taken from the Home Assistant history (recorder). The history is requested lazily when the card is visible, cached and refreshed every few minutes. If the sensor has no history for the period (or the recorder excludes it), nothing is shown.
+
+### Visual editor
+
+Core settings stay visible. Every feature (design, additional values, markers, alert, scale, trend) has a small switch; its settings only appear while the switch is on, so the editor stays tidy. The switch only controls what the editor shows: turning it off does not delete or disable the settings in your config. Switches start on when the option is already set. Less common settings (attribute, unit, decimals, texts, size and position, waves) are in the collapsible "Advanced" section.
 
 ### Theming
 

@@ -33,7 +33,7 @@
 <body>
 <header>
   <h1>Wave Tank Card</h1>
-  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.5.0 / new in 0.5.0: <code>design: calm | neon | glass</code> (Auswahl unten; für dunkle Themes gedacht, im Dark Mode ansehen). 0.4.0: liegender Tank mit Klöpperboden (<code>horizontal_dished</code>). 0.3.0: Größe und Position des Behälters frei wählbar.</p>
+  <p>Demo ohne Home Assistant. Schieberegler ändern die simulierten Sensorwerte. / Demo without Home Assistant; sliders change the simulated sensor values. Neu in 0.6.0 / new in 0.6.0: <code>markers</code> (Linien bei Werten), <code>scale</code> (Skala), <code>alert</code> (Alarm), <code>trend</code> (Verlauf-Trend), Editor mit Schaltern je Funktion. 0.5.0: <code>design: calm | neon | glass</code> (Auswahl unten; für dunkle Themes gedacht, im Dark Mode ansehen). 0.4.0: liegender Tank mit Klöpperboden (<code>horizontal_dished</code>). 0.3.0: Größe und Position des Behälters frei wählbar.</p>
 </header>
 <div class="controls">
   <label>Wassertank <input type="range" id="s_water" min="0" max="5000" step="10" value="3200"> <span id="v_water"></span></label>
@@ -77,7 +77,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.6.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -164,6 +164,7 @@ const SHAPES = {
     h: 300,
     outline: `<rect x="6" y="6" width="188" height="288" rx="22" ry="22"/>`,
     clip: `<rect x="13" y="13" width="174" height="274" rx="16" ry="16"/>`,
+    clipD: "M29,13 H171 A16,16 0 0 1 187,29 V271 A16,16 0 0 1 171,287 H29 A16,16 0 0 1 13,271 V29 A16,16 0 0 1 29,13 Z",
     top: 13,
     bottom: 287,
   },
@@ -180,6 +181,7 @@ const SHAPES = {
     h: 200,
     outline: `<circle cx="100" cy="100" r="94"/>`,
     clip: `<circle cx="100" cy="100" r="87"/>`,
+    clipD: "M13,100 A87,87 0 1 1 187,100 A87,87 0 1 1 13,100 Z",
     top: 13,
     bottom: 187,
     bubbleX: [0.32, 0.68],
@@ -218,6 +220,25 @@ const SHAPES = {
     bubbleX: [0.42, 0.58],
   },
 };
+
+/** x of the inner container edge (left/right) at height y, found by probing the clip outline. Used by the scale and marker labels. */
+function edgeX(s, y, side) {
+  if (!s._p) {
+    const d = s.clipD || /d="([^"]+)"/.exec(s.clip)[1];
+    s._p = new Path2D(d);
+    s._ctx = document.createElement("canvas").getContext("2d");
+  }
+  const mid = s.w / 2;
+  if (side === "left") {
+    for (let x = 0; x <= mid; x += 0.5) if (s._ctx.isPointInPath(s._p, x, y)) return x;
+    return mid;
+  }
+  for (let x = s.w; x >= mid; x -= 0.5) if (s._ctx.isPointInPath(s._p, x, y)) return x;
+  return mid;
+}
+
+const MARKER_STYLES = ["dashed", "solid", "dotted"];
+const TREND_UNITS = ["sensor", "percent"];
 
 const MIX_OK = typeof CSS !== "undefined" && CSS.supports && CSS.supports("color", "color-mix(in srgb, red 50%, white)");
 const WAVE_STYLES = ["classic", "realistic", "realistic-performance"];
@@ -376,6 +397,54 @@ const I18N = {
     top: "Top",
     middle: "Middle",
     bottom: "Bottom",
+    f_design: "Design",
+    f_extras: "Additional values",
+    f_markers: "Markers (lines at values)",
+    f_alert: "Alert",
+    f_scale: "Scale",
+    f_trend: "Trend",
+    advanced: "Advanced",
+    markers_hint: "Draw lines at fixed values or at a second sensor, e.g. a minimum level or a setpoint.",
+    add_marker: "Add marker",
+    marker: "Marker",
+    label: "Label",
+    kind: "Line at",
+    kind_value: "Fixed value",
+    kind_percent: "Percent of the range",
+    kind_entity: "Value of another sensor",
+    percent: "Percent",
+    line_color: "Line color (CSS, optional)",
+    style: "Line style",
+    dashed: "Dashed",
+    solid: "Solid",
+    dotted: "Dotted",
+    alert_below: "Alert when below",
+    alert_above: "Alert when above",
+    alert_percent: "Limits are percent of the range",
+    alert_color: "Alert color (CSS, optional)",
+    alert_icon: "Show warning icon",
+    alert_hint: "Pulsing border when the value is below or above a limit.",
+    alert_title: "Alert",
+    scale_hint: "Tick marks and numbers inside the container. Default: 0, 25, 50, 75, 100 % of the range.",
+    scale_step: "Tick every … (sensor unit, empty = 25 %)",
+    scale_values: "Ticks at these values (comma separated, sensor unit)",
+    scale_numbers: "Show numbers",
+    scale_side: "Side",
+    trend_hint: "Shows how much the value changed over a period, from the Home Assistant history.",
+    trend_period: "Period",
+    trend_unit: "Show change as",
+    trend_sensor: "Sensor unit",
+    trend_percent: "Percent of the range",
+    h1: "1 hour",
+    h6: "6 hours",
+    h24: "24 hours",
+    d7: "7 days",
+    unit_h: "h",
+    unit_d: "d",
+    unit_m: "min",
+    adv_values: "Texts and values",
+    adv_size: "Size and position of the container",
+    adv_waves: "Waves and animation",
   },
   de: {
     unavailable: "nicht verfügbar",
@@ -455,6 +524,54 @@ const I18N = {
     top: "Oben",
     middle: "Mitte",
     bottom: "Unten",
+    f_design: "Design",
+    f_extras: "Zusatzwerte",
+    f_markers: "Markierungen (Linien bei Werten)",
+    f_alert: "Alarm",
+    f_scale: "Skala",
+    f_trend: "Trend",
+    advanced: "Erweitert",
+    markers_hint: "Linien bei festen Werten oder bei einem zweiten Sensor zeichnen, z. B. Mindestfüllstand oder Sollwert.",
+    add_marker: "Markierung hinzufügen",
+    marker: "Markierung",
+    label: "Beschriftung",
+    kind: "Linie bei",
+    kind_value: "Festem Wert",
+    kind_percent: "Prozent des Bereichs",
+    kind_entity: "Wert eines anderen Sensors",
+    percent: "Prozent",
+    line_color: "Linienfarbe (CSS, optional)",
+    style: "Linienstil",
+    dashed: "Gestrichelt",
+    solid: "Durchgezogen",
+    dotted: "Gepunktet",
+    alert_below: "Alarm, wenn unter",
+    alert_above: "Alarm, wenn über",
+    alert_percent: "Grenzen sind Prozent des Bereichs",
+    alert_color: "Alarmfarbe (CSS, optional)",
+    alert_icon: "Warnsymbol anzeigen",
+    alert_hint: "Pulsierender Rand, wenn der Wert unter oder über einer Grenze liegt.",
+    alert_title: "Alarm",
+    scale_hint: "Teilstriche und Zahlen im Behälter. Standard: 0, 25, 50, 75, 100 % des Bereichs.",
+    scale_step: "Strich alle … (Sensor-Einheit, leer = 25 %)",
+    scale_values: "Striche bei diesen Werten (Komma getrennt, Sensor-Einheit)",
+    scale_numbers: "Zahlen anzeigen",
+    scale_side: "Seite",
+    trend_hint: "Zeigt, wie stark sich der Wert in einem Zeitraum verändert hat (aus dem Verlauf von Home Assistant).",
+    trend_period: "Zeitraum",
+    trend_unit: "Änderung anzeigen als",
+    trend_sensor: "Sensor-Einheit",
+    trend_percent: "Prozent des Bereichs",
+    h1: "1 Stunde",
+    h6: "6 Stunden",
+    h24: "24 Stunden",
+    d7: "7 Tage",
+    unit_h: "h",
+    unit_d: "T",
+    unit_m: "min",
+    adv_values: "Texte und Werte",
+    adv_size: "Größe und Position des Behälters",
+    adv_waves: "Wellen und Animation",
   },
 };
 
@@ -588,10 +705,14 @@ function designCss(c, id) {
         .d-glass .inner * { stroke: #000; opacity: .55; }
         .d-glass .gloss { fill: url(#streak-${id}); opacity: 1; }
         .d-glass .liquid { filter: saturate(1.15); }
+        .d-glass .name { color: ${cm(72, "#fff")}; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
         .d-glass .vessel::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -9px; height: 12px; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); filter: blur(2px); pointer-events: none; }
         ha-card.lt.d-glass { background: linear-gradient(160deg, ${cm(14, "rgba(255,255,255,.7)")} 0%, ${cm(4, "rgba(255,255,255,.4)")} 100%); border: 1px solid rgba(0,0,0,.1); box-shadow: 0 6px 18px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.8); }
         .lt.d-glass .glass { fill: rgba(255,255,255,.35); stroke: rgba(0,0,0,.3); }
-        .lt.d-glass .vessel::after { background: radial-gradient(closest-side, rgba(0,0,0,.25), transparent); }`;
+        .lt.d-glass .vessel::after { background: radial-gradient(closest-side, rgba(0,0,0,.25), transparent); }
+        .lt.d-glass .name { color: ${MIX_OK ? "color-mix(in srgb, var(--wtc-c) 38%, var(--primary-text-color))" : "var(--primary-text-color)"}; text-shadow: none; }
+        .lt.d-glass .chip { background: rgba(255,255,255,.8); }
+        .lt.d-glass .trend, .lt.d-glass .sub { color: var(--primary-text-color); opacity: .85; }`;
   // light themes (dark text): soften the dark-theme effects
   css += `
         ha-card.lt .inner * { opacity: .25; }
@@ -656,6 +777,32 @@ class WaveTankCard extends HTMLElement {
     cfg.glow = Math.max(0, Math.min(1, num(cfg.glow, 0.8)));
     cfg.shine = cfg.shine !== false && cfg.shine !== "false";
     cfg.tile = cfg.tile !== false && cfg.tile !== "false";
+    cfg._markers = (Array.isArray(cfg.markers) ? cfg.markers : [])
+      .filter((m) => m && typeof m === "object" && (m.entity || Number.isFinite(num(m.value, NaN)) || Number.isFinite(num(m.percent, NaN))))
+      .map((m) => ({ ...m, style: MARKER_STYLES.includes(m.style) ? m.style : "dashed" }));
+    const al = cfg.alert && typeof cfg.alert === "object" ? cfg.alert : null;
+    cfg._alert =
+      al && (Number.isFinite(num(al.below, NaN)) || Number.isFinite(num(al.above, NaN)))
+        ? { below: num(al.below, null), above: num(al.above, null), percent: al.percent === true || al.percent === "true", color: al.color || "var(--error-color, #f44336)", icon: al.icon !== false && al.icon !== "false" }
+        : null;
+    const sc = cfg.scale === true ? {} : cfg.scale && typeof cfg.scale === "object" ? cfg.scale : null;
+    cfg._scale = sc
+      ? {
+          values: (Array.isArray(sc.values) ? sc.values : typeof sc.values === "string" ? sc.values.split(/[;,]/) : []).map((v) => num(v, NaN)).filter(Number.isFinite),
+          step: num(sc.step, 0) > 0 ? num(sc.step, 0) : 0,
+          numbers: sc.numbers !== false && sc.numbers !== "false",
+          side: sc.side === "left" ? "left" : "right",
+        }
+      : null;
+    const tr = cfg.trend === true ? {} : typeof cfg.trend === "string" ? { period: cfg.trend } : cfg.trend && typeof cfg.trend === "object" ? cfg.trend : null;
+    if (tr) {
+      const m = String(tr.period || "24h").trim().match(/^(\d+(?:\.\d+)?)\s*(m|min|h|d)$/i);
+      const n = m ? parseFloat(m[1]) : 24;
+      const u = m ? m[2].toLowerCase() : "h";
+      const unit = u === "d" ? "d" : u === "h" ? "h" : "m";
+      cfg._trend = { n, unit, ms: n * (unit === "d" ? 864e5 : unit === "h" ? 36e5 : 6e4), percent: tr.unit === "percent" };
+    } else cfg._trend = null;
+    this._trendState = null;
     cfg._tw = parseSize(cfg.tank_width);
     cfg._th = parseSize(cfg.tank_height);
     cfg.extras = (Array.isArray(cfg.extras) ? cfg.extras : [])
@@ -663,6 +810,7 @@ class WaveTankCard extends HTMLElement {
       .filter((e) => e && typeof e === "object" && e.entity)
       .map((e) => ({ ...e, thresholds: normThresholds(e.thresholds) }));
     this._colorExtra = cfg.extras.find((e) => e.color_by === true || e.color_by === "true") || null;
+    cfg._marks = cfg._markers.length > 0 || !!cfg._scale;
     cfg._beside = (cfg.show_value && cfg.value_position === "beside") || (cfg.extras.length > 0 && cfg.extras_position === "beside");
     // Layout engine only when something differs from the classic centred, auto-sized container,
     // so existing configurations render exactly as before.
@@ -683,6 +831,7 @@ class WaveTankCard extends HTMLElement {
       this._syncTheme();
     }
     this._update();
+    this._trendTick();
   }
 
   get hass() {
@@ -711,11 +860,13 @@ class WaveTankCard extends HTMLElement {
       this._io = new IntersectionObserver((entries) => {
         this._visible = entries.some((e) => e.isIntersecting);
         this._syncLoop();
+        this._trendTick();
       });
       this._io.observe(this);
     }
     this._syncLoop();
     this._observe();
+    this._trendTick();
   }
 
   disconnectedCallback() {
@@ -948,11 +1099,31 @@ class WaveTankCard extends HTMLElement {
           .bubble.css { display: none; }
           .level { transition: none; }
         }
+        .mk { fill: none; stroke-width: calc(var(--fs, 14) * 0.2px); stroke-linecap: round; opacity: 0.9; }
+        .mk.dashed { stroke-dasharray: calc(var(--fs, 14) * 0.7px) calc(var(--fs, 14) * 0.45px); }
+        .mk.dotted { stroke-dasharray: 0.1px calc(var(--fs, 14) * 0.42px); }
+        .mt, .tn { font-size: calc(var(--fs, 14) * 1px); font-weight: 600; paint-order: stroke; stroke: var(--card-background-color, var(--ha-card-background, #fff)); stroke-width: calc(var(--fs, 14) * 0.3px); stroke-linejoin: round; pointer-events: none; }
+        .tn { font-weight: 500; fill: var(--primary-text-color); }
+        .sc-r .tank .label { padding-right: 17%; }
+        .sc-l .tank .label { padding-left: 17%; }
+        .sc-r .tank .value, .sc-l .tank .value { font-size: clamp(1em, 10.5cqi, 1.7em); white-space: nowrap; }
+        .tk { stroke: var(--primary-text-color); stroke-width: calc(var(--fs, 14) * 0.13px); opacity: 0.7; stroke-linecap: round; }
+        .trend { text-align: center; font-size: 0.85em; color: var(--secondary-text-color); margin-top: 6px; white-space: nowrap; }
+        .trend:empty { display: none; }
+        .trend b { color: var(--primary-text-color); font-weight: 600; }
+        .alert-icon { display: none; position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; color: var(--wtc-alert); pointer-events: none; z-index: 2; }
+        .alert-icon svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+        ha-card.alert .alert-icon { display: block; animation: wtc-alert 1.8s ease-in-out infinite; }
+        ha-card.alert::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+          border: 2px solid var(--wtc-alert); box-shadow: inset 0 0 18px var(--wtc-alert); animation: wtc-alert 1.8s ease-in-out infinite; }
+        @keyframes wtc-alert { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { ha-card.alert::after, ha-card.alert .alert-icon { animation: none; } }
         ${fx ? designCss(c, id) : ""}
       </style>
       <ha-card${fx ? ` class="d-${c.design}${c.tile ? "" : " notile"}"` : ""}>
+        ${c._alert && c._alert.icon ? `<div class="alert-icon" title="${escapeHtml(t(this._hass, "alert_title"))}"><svg viewBox="0 0 24 24"><path d="M13 14H11V10H13M13 18H11V16H13M1 21H23L12 2L1 21Z"/></svg></div>` : ""}
         ${c.show_name ? `<div class="name"></div>` : ""}
-        <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""} ${c._layout ? "layout" : ""} ${c.tank_stretch ? "stretch" : ""}">
+        <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""} ${c._layout ? "layout" : ""} ${c.tank_stretch ? "stretch" : ""}${c._scale && c._scale.numbers ? (c._scale.side === "left" ? " sc-l" : " sc-r") : ""}">
           <div class="tank">
           <svg viewBox="-4 -4 ${s.w + 8} ${s.h + 8}" preserveAspectRatio="${c.tank_stretch ? "none" : "xMidYMid meet"}" role="img">
             <defs>
@@ -967,6 +1138,7 @@ class WaveTankCard extends HTMLElement {
                 ${bubbles}
               </g>
             </g>
+            ${c._marks ? `<g class="mk-clip" clip-path="url(#clip-${id})"></g><g class="mk-text"></g>` : ""}
             <g class="gloss" clip-path="url(#clip-${id})">
               ${s.gloss ? s.gloss(s.w, s.h) : `<rect x="${s.w * 0.14}" y="0" width="${s.w * 0.08}" height="${s.h}" rx="${s.w * 0.04}"/>`}
             </g>
@@ -977,6 +1149,7 @@ class WaveTankCard extends HTMLElement {
           ${valueSide || extrasSide ? `<div class="label side">${valueSide ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasSide ? extras : ""}</div>` : ""}
         </div>
         ${c.show_value && c.value_position === "below" ? `<div class="label below"><div class="value"></div><div class="sub"></div></div>` : ""}
+        ${c._trend ? `<div class="trend"></div>` : ""}
         ${c.extras.length && !extrasIn && !extrasFree && !extrasSide ? extras.replace('class="extras"', 'class="extras under"') : ""}
         ${valueFree || extrasFree ? `<div class="free-area">${valueFree ? free(c.value_x, c.value_y, "fv", `<div class="value"></div><div class="sub"></div>`) : ""}${extrasFree ? free(c.extras_x, c.extras_y, "fe", extras) : ""}</div>` : ""}
       </ha-card>
@@ -988,7 +1161,11 @@ class WaveTankCard extends HTMLElement {
       vessel: q(".vessel"),
       tank: q(".tank"),
       side: q(".label.side"),
-      under: [q(".label.below"), q(".extras.under")].filter(Boolean),
+      under: [q(".label.below"), q(".trend"), q(".extras.under")].filter(Boolean),
+      svg: q("svg"),
+      mk: q(".mk-clip"),
+      mt: q(".mk-text"),
+      trend: q(".trend"),
       name: q(".name"),
       level: q(".level"),
       back: q(".wave.back"),
@@ -1012,7 +1189,9 @@ class WaveTankCard extends HTMLElement {
       })
     );
     this._iconKeys = [];
+    if (c._alert) this._els.card.style.setProperty("--wtc-alert", c._alert.color);
     this._setLevel(0, false);
+    this._renderMarks();
     if (js) this._frame(0); // draw a first (or the only, when still) frame
     this._syncLoop();
     this._observe();
@@ -1025,12 +1204,29 @@ class WaveTankCard extends HTMLElement {
       this._ro.disconnect();
       this._ro = null;
     }
-    if (!this._config?._layout || !this._els || !this._connected) return;
+    if (!(this._config?._layout || this._config?._marks) || !this._els || !this._connected) return;
     if ("ResizeObserver" in window) {
-      this._ro = new ResizeObserver(() => this._layout());
+      this._ro = new ResizeObserver(() => {
+        this._layout();
+        this._fit();
+      });
       this._ro.observe(this._els.vessel);
+      if (this._config._marks) this._ro.observe(this._els.svg);
     }
     this._layout();
+    this._fit();
+  }
+
+  /** Text and line sizes of scale and markers are given in SVG units; keep them at a constant on-screen size. */
+  _fit() {
+    const c = this._config;
+    const el = this._els;
+    if (!c?._marks || !el?.svg) return;
+    const r = el.svg.getBoundingClientRect();
+    const s = SHAPES[c.shape];
+    const ppu = (r.width / (s.w + 8) + r.height / (s.h + 8)) / 2;
+    if (!ppu) return;
+    el.svg.style.setProperty("--fs", Math.max(8, Math.min(40, 10.5 / ppu)).toFixed(2));
   }
 
   /** Size and place the container inside the free area, and put "beside" values next to it. */
@@ -1180,14 +1376,20 @@ class WaveTankCard extends HTMLElement {
     });
   }
 
-  _setLevel(pct, animate = true) {
+  /** Surface y (SVG units) for a fill fraction 0..1, volume-aware like the level itself. */
+  _yFor(pct) {
     const s = SHAPES[this._config.shape];
     const A = this._config.wave_height;
     // Extend the range by the wave amplitude so 0 % is fully empty and 100 % fully full.
     const lo = s.bottom + A + 2;
     const hi = s.top - A - 2;
     if (this._config.by_volume && s.volume && pct > 0 && pct < 1) pct = s.volume(pct, this._config);
-    const y = lo - pct * (lo - hi);
+    return lo - pct * (lo - hi);
+  }
+
+  _setLevel(pct, animate = true) {
+    const s = SHAPES[this._config.shape];
+    const y = this._yFor(pct);
     this._rise = Math.max(0, s.bottom - y);
     const el = this._els.level;
     if (!animate) el.style.transition = "none";
@@ -1197,6 +1399,154 @@ class WaveTankCard extends HTMLElement {
       el.getBoundingClientRect();
       el.style.transition = "";
     }
+  }
+
+  _markerRaw(m) {
+    const so = this._hass?.states[m.entity];
+    if (!so) return undefined;
+    return m.attribute ? so.attributes[m.attribute] : so.state;
+  }
+
+  /** Marker lines (inside the container) and scale ticks. Positions follow the level mapping, also for by_volume. */
+  _renderMarks() {
+    const c = this._config;
+    const el = this._els;
+    if (!c?._marks || !el?.mk) return;
+    const s = SHAPES[c.shape];
+    const frac = (v) => (v - c.min) / (c.max - c.min);
+    const posY = (f) => Math.max(s.top, Math.min(s.bottom, this._yFor(Math.max(0, Math.min(1, f)))));
+    const sc = c._scale;
+    const labelSide = sc && sc.side === "right" ? "left" : "right";
+    let lines = "";
+    let texts = "";
+    for (const m of c._markers) {
+      let f;
+      if (m.entity) {
+        const v = num(this._markerRaw(m), null);
+        if (v === null) continue;
+        f = frac(v);
+      } else if (Number.isFinite(num(m.percent, NaN))) f = num(m.percent, 0) / 100;
+      else f = frac(num(m.value, 0));
+      if (!(f >= -0.001 && f <= 1.001)) continue;
+      const y = posY(f).toFixed(1);
+      const col = m.color ? escapeHtml(m.color) : "var(--primary-text-color)";
+      lines += `<line class="mk ${m.style}" x1="0" x2="${s.w}" y1="${y}" y2="${y}" style="stroke:${col}"/>`;
+      if (m.label) {
+        const xe = edgeX(s, +y, labelSide);
+        const x = labelSide === "right" ? xe - 5 : xe + 5;
+        texts += `<text class="mt" x="${x.toFixed(1)}" y="${y}" dy="-0.45em" text-anchor="${labelSide === "right" ? "end" : "start"}" style="fill:${col}">${escapeHtml(m.label)}</text>`;
+      }
+    }
+    if (sc) {
+      const ticks = [];
+      if (sc.values.length) sc.values.forEach((v) => ticks.push({ f: frac(v), t: this._format(v, c.decimals) }));
+      else if (sc.step) for (let i = 0, v = c.min; v <= c.max + 1e-9 && i < 80; i++, v = c.min + i * sc.step) ticks.push({ f: frac(v), t: this._format(v, c.decimals) });
+      else [0, 25, 50, 75, 100].forEach((p) => ticks.push({ f: p / 100, t: String(p) }));
+      const opp = sc.side === "left" ? "right" : "left";
+      for (const tk of ticks) {
+        if (!(tk.f >= -0.001 && tk.f <= 1.001)) continue;
+        const y = posY(tk.f);
+        const xe = edgeX(s, y, sc.side);
+        if (Math.abs(edgeX(s, y, opp) - xe) < 40) continue; // too narrow here (tips of round shapes)
+        const dir = sc.side === "left" ? 1 : -1;
+        const x1 = xe + dir * 3;
+        const x2 = x1 + dir * 10;
+        texts += `<line class="tk" x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+        if (sc.numbers) texts += `<text class="tn" x="${(x2 + dir * 3).toFixed(1)}" y="${y.toFixed(1)}" dy="0.35em" text-anchor="${dir > 0 ? "start" : "end"}">${escapeHtml(tk.t)}</text>`;
+      }
+    }
+    el.mk.innerHTML = lines;
+    el.mt.innerHTML = texts;
+  }
+
+  _alertActive(value, pct) {
+    const al = this._config._alert;
+    if (!al || value === null) return false;
+    const v = al.percent ? pct * 100 : value;
+    return (al.below !== null && v < al.below) || (al.above !== null && v > al.above);
+  }
+
+  /* ---------- trend (from the Home Assistant history) ---------- */
+
+  _trendTick() {
+    const tr = this._config?._trend;
+    if (!tr || !this._hass || !this._connected || this._visible === false || !this._hass.callWS) return;
+    const st = this._trendState;
+    const every = Math.max(3 * 60e3, Math.min(30 * 60e3, tr.ms / 40)); // refresh at most every few minutes
+    if (st && (st.loading || Date.now() - st.at < every)) return;
+    this._fetchTrend();
+  }
+
+  async _fetchTrend() {
+    const c = this._config;
+    const tr = c._trend;
+    const prev = this._trendState;
+    const st = { at: Date.now(), loading: true, ref: prev ? prev.ref : null };
+    this._trendState = st;
+    try {
+      const end = new Date();
+      const start = new Date(end.getTime() - tr.ms);
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        entity_ids: [c.entity],
+        include_start_time_state: true,
+        significant_changes_only: false,
+        minimal_response: !c.attribute,
+        no_attributes: !c.attribute,
+      });
+      if (this._trendState !== st) return; // config changed meanwhile
+      const list = (res && (res[c.entity] || (Array.isArray(res) ? res[0] : null))) || [];
+      let attrs = {};
+      let ref = null;
+      for (const e of list) {
+        const a = e.a || e.attributes;
+        if (a) attrs = a;
+        const raw = c.attribute ? attrs[c.attribute] : e.s !== undefined ? e.s : e.state;
+        const v = num(raw, null);
+        let time = e.lu ?? e.lc ?? e.last_updated ?? e.last_changed;
+        time = typeof time === "number" ? time * 1000 : time ? Date.parse(time) : start.getTime();
+        if (v !== null) {
+          // the first usable value must lie near the start of the period, otherwise the history is too short
+          if (time - start.getTime() <= tr.ms * 0.25) ref = v;
+          break;
+        }
+      }
+      st.ref = ref;
+    } catch (err) {
+      st.ref = null;
+    }
+    st.loading = false;
+    this._renderTrend();
+  }
+
+  _renderTrend() {
+    const c = this._config;
+    const el = this._els?.trend;
+    if (!el || !c._trend) return;
+    const st = this._trendState;
+    const so = this._hass?.states[c.entity];
+    const raw = !so ? undefined : c.attribute ? so.attributes[c.attribute] : so.state;
+    const value = num(raw, null);
+    if (!st || st.ref === null || st.ref === undefined || value === null) {
+      el.textContent = "";
+      return;
+    }
+    const tr = c._trend;
+    let d = value - st.ref;
+    let unit = c.unit ?? (c.attribute ? "" : so?.attributes?.unit_of_measurement) ?? "";
+    if (tr.percent) {
+      d = (d / (c.max - c.min)) * 100;
+      unit = "%";
+    }
+    d = Math.round(d * 100) / 100;
+    const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "▬";
+    const num_ = this._format(Math.abs(d), tr.percent ? 1 : c.decimals);
+    const sign = d > 0 ? "+" : d < 0 ? "−" : "";
+    const per = `${this._format(tr.n, 0)} ${t(this._hass, "unit_" + tr.unit)}`;
+    el.innerHTML = `${arrow} <b>${sign}${escapeHtml(num_)}${unit ? " " + escapeHtml(unit) : ""}</b> · ${escapeHtml(per)}`;
+    el.title = `${t(this._hass, "f_trend")}: ${per}`;
   }
 
   _applyColor(color) {
@@ -1293,6 +1643,7 @@ class WaveTankCard extends HTMLElement {
       const so = this._hass.states[e.entity];
       key += `#${this._extraRaw(e)}|${so?.attributes?.friendly_name}|${so?.attributes?.unit_of_measurement}|${so?.attributes?.icon}`;
     }
+    for (const m of c._markers) if (m.entity) key += `@${this._markerRaw(m)}`;
     if (key === this._lastKey) return;
     const first = this._lastKey === null;
     this._lastKey = key;
@@ -1309,6 +1660,9 @@ class WaveTankCard extends HTMLElement {
     this._applyColor(color);
 
     this._setLevel(available ? pct : 0.5, !first);
+    if (c._marks) this._renderMarks();
+    if (c._alert) this._els.card.classList.toggle("alert", this._alertActive(value, pct));
+    if (c._trend) this._renderTrend();
     if (c.extras.length) this._renderExtras();
 
     if (this._els.value) {
@@ -1369,24 +1723,144 @@ class WaveTankCard extends HTMLElement {
 
 /* ------------------------------------------------------------------ *
  * Visual editor
+ * Core settings are always visible; every feature (design, extras, markers, alert, scale,
+ * trend) has a small switch and shows its settings only while the switch is on. The switch
+ * only controls what the editor shows: it never deletes settings.
  * ------------------------------------------------------------------ */
+const FEATURES = ["design", "extras", "markers", "alert", "scale", "trend"];
+
+/** flat editor field → [config object, property, default (removed when equal)] */
+const NESTED = {
+  alert_below: ["alert", "below"],
+  alert_above: ["alert", "above"],
+  alert_percent: ["alert", "percent", false],
+  alert_color: ["alert", "color"],
+  alert_icon: ["alert", "icon", true],
+  scale_step: ["scale", "step"],
+  scale_values: ["scale", "values"],
+  scale_numbers: ["scale", "numbers", true],
+  scale_side: ["scale", "side", "right"],
+  trend_period: ["trend", "period"],
+  trend_unit: ["trend", "unit", "sensor"],
+};
+
+const TREND_PERIODS = { "1h": "h1", "6h": "h6", "24h": "h24", "7d": "d7" };
+const SLIDER_PCT = { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } };
+
+/** One form: ha-form inside Home Assistant, plain inputs where ha-form does not exist (e.g. the demo page). */
+class FormBox {
+  constructor(host, label, onChange) {
+    this.host = host;
+    this.label = label;
+    this.onChange = onChange;
+    this.data = {};
+    this.ha = !!customElements.get("ha-form");
+    this.hass = null;
+    if (this.ha) {
+      this.el = document.createElement("ha-form");
+      this.el.computeLabel = (s) => this.label(s.name);
+      this.el.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._emit(ev.detail.value);
+      });
+      host.appendChild(this.el);
+    }
+  }
+
+  _emit(next) {
+    const ch = {};
+    for (const k of new Set([...Object.keys(next), ...Object.keys(this.data)])) {
+      if (JSON.stringify(next[k]) !== JSON.stringify(this.data[k])) ch[k] = next[k];
+    }
+    this.data = { ...this.data, ...next };
+    if (Object.keys(ch).length) this.onChange(ch);
+  }
+
+  setHass(hass) {
+    this.hass = hass;
+    if (this.el) this.el.hass = hass;
+  }
+
+  set(schema, data, hass) {
+    this.hass = hass;
+    this.data = { ...data };
+    if (this.el) {
+      this.el.hass = hass;
+      this.el.schema = schema;
+      this.el.data = this.data;
+      return;
+    }
+    // fallback: flat list of plain inputs
+    const leaves = [];
+    const walk = (list) => list.forEach((f) => (f.type === "grid" ? walk(f.schema) : leaves.push(f)));
+    walk(schema);
+    const sig = JSON.stringify(leaves.map((f) => [f.name, Object.keys(f.selector || {})[0], JSON.stringify(f.selector), this.label(f.name)]));
+    if (this._sig !== sig) {
+      this._sig = sig;
+      this.host.innerHTML = "";
+      const grid = document.createElement("div");
+      grid.className = "fallback";
+      leaves.forEach((f) => {
+        const kind = Object.keys(f.selector || {})[0];
+        const lab = document.createElement("label");
+        if (kind === "boolean") lab.className = "cb";
+        let input;
+        if (kind === "select") {
+          input = document.createElement("select");
+          for (const o of f.selector.select.options) {
+            const op = document.createElement("option");
+            op.value = o.value;
+            op.textContent = o.label;
+            input.appendChild(op);
+          }
+        } else {
+          input = document.createElement("input");
+          input.type = kind === "number" ? "number" : kind === "boolean" ? "checkbox" : "text";
+          if (kind === "number") input.step = "any";
+        }
+        input.dataset.k = f.name;
+        input.addEventListener("change", () => {
+          let v = input.type === "checkbox" ? input.checked : input.value;
+          if (kind === "number") v = v === "" ? undefined : num(v, undefined);
+          this._emit({ ...this.data, [f.name]: v });
+        });
+        if (kind === "boolean") lab.append(input, " " + this.label(f.name));
+        else lab.append(this.label(f.name), input);
+        grid.appendChild(lab);
+      });
+      this.host.appendChild(grid);
+    }
+    this.host.querySelectorAll("[data-k]").forEach((inp) => {
+      if (this.host.getRootNode().activeElement === inp) return;
+      const v = this.data[inp.dataset.k];
+      if (inp.type === "checkbox") inp.checked = v === true;
+      else inp.value = v ?? "";
+    });
+  }
+}
+
 class WaveTankCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
     this._hass = null;
+    this._on = {};
+    this._boxes = {};
   }
 
   setConfig(config) {
     this._config = { ...config };
+    for (const f of FEATURES) if (this._on[f] === undefined) this._on[f] = this._has(f);
     this._render();
   }
 
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    if (this._form) this._form.hass = hass;
+    for (const b of Object.values(this._boxes)) b.setHass(hass);
+    if (this._exBoxes) this._exBoxes.forEach((x) => x.form && (x.form.hass = hass));
+    if (this._mkBoxes) this._mkBoxes.forEach((x) => x.fb && x.fb.setHass(hass));
     if (first) this._render();
   }
 
@@ -1404,42 +1878,64 @@ class WaveTankCardEditor extends HTMLElement {
     this._render();
   }
 
-  _schema() {
+  /** Is a feature already configured? Then its switch starts on. */
+  _has(f) {
+    const c = this._config;
+    if (f === "design") return !!c.design && c.design !== "none";
+    if (f === "extras") return Array.isArray(c.extras) && c.extras.length > 0;
+    if (f === "markers") return Array.isArray(c.markers) && c.markers.length > 0;
+    return c[f] !== undefined && c[f] !== null && c[f] !== false;
+  }
+
+  /** Flat view of the config for the forms (nested alert / scale / trend become alert_*, scale_*, trend_*). */
+  _flat() {
+    const c = this._config;
+    const obj = (v, short) => (typeof v === "object" && v ? v : short && typeof v === "string" ? { [short]: v } : {});
+    const al = obj(c.alert);
+    const sc = obj(c.scale);
+    const tr = obj(c.trend, "period");
+    const free = {};
+    if (c.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
+    if (c.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
+    if (c.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
+    const f = { ...DEFAULTS, design: "none", ...free, ...c };
+    for (const k of ["alert", "scale", "trend", "markers", "extras", "thresholds"]) delete f[k];
+    Object.assign(f, {
+      alert_below: al.below,
+      alert_above: al.above,
+      alert_percent: al.percent === true,
+      alert_color: al.color,
+      alert_icon: al.icon !== false,
+      scale_step: sc.step,
+      scale_values: Array.isArray(sc.values) ? sc.values.join(", ") : sc.values ?? "",
+      scale_numbers: sc.numbers !== false,
+      scale_side: sc.side === "left" ? "left" : "right",
+      trend_period: tr.period || "24h",
+      trend_unit: tr.unit === "percent" ? "percent" : "sensor",
+    });
+    return f;
+  }
+
+  _sel(options, mode = "dropdown") {
+    return { select: { mode, options } };
+  }
+
+  _coreSchema() {
     const L = (k) => t(this._hass, k);
+    const c = this._config;
     return [
-      {
-        name: "entity",
-        required: true,
-        selector: { entity: { domain: ["sensor", "input_number", "number", "counter"] } },
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "name", selector: { text: {} } },
-          { name: "attribute", selector: { attribute: { entity_id: this._config.entity } }, context: { filter_entity: "entity" } },
-        ],
-      },
+      { name: "entity", required: true, selector: { entity: { domain: ["sensor", "input_number", "number", "counter"] } } },
+      { name: "name", selector: { text: {} } },
       {
         type: "grid",
         name: "",
         schema: [
           { name: "min", selector: { number: { mode: "box", step: "any" } } },
           { name: "max", selector: { number: { mode: "box", step: "any" } } },
-          { name: "unit", selector: { text: {} } },
-          { name: "decimals", selector: { number: { mode: "box", min: 0, max: 6, step: 1 } } },
         ],
       },
-      {
-        name: "shape",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: Object.keys(SHAPES).map((v) => ({ value: v, label: L(v) })),
-          },
-        },
-      },
-      ...(this._config.shape === "horizontal_dished"
+      { name: "shape", selector: this._sel(Object.keys(SHAPES).map((v) => ({ value: v, label: L(v) }))) },
+      ...(c.shape === "horizontal_dished"
         ? [
             {
               type: "grid",
@@ -1451,93 +1947,192 @@ class WaveTankCardEditor extends HTMLElement {
             },
           ]
         : []),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "tank_width", selector: { text: {} } },
-          { name: "tank_height", selector: { text: {} } },
-          {
-            name: "tank_align",
-            selector: { select: { mode: "dropdown", options: TANK_ALIGN.map((v) => ({ value: v, label: L(v) })) } },
-          },
-          ...(this._config.tank_align === "custom"
-            ? []
-            : [{ name: "tank_valign", selector: { select: { mode: "dropdown", options: TANK_VALIGN.map((v) => ({ value: v, label: L(v) })) } } }]),
-          { name: "tank_stretch", selector: { boolean: {} } },
-        ],
-      },
-      ...(this._config.tank_align === "custom"
-        ? [
-            { name: "tank_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-            { name: "tank_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-          ]
-        : []),
-      {
-        name: "design",
-        selector: { select: { mode: "dropdown", options: ["none", ...DESIGNS].map((v) => ({ value: v, label: L(v) })) } },
-      },
-      ...(this._config.design && this._config.design !== "none"
+      ...(["round", "horizontal", "horizontal_dished"].includes(c.shape) || c.by_volume ? [{ name: "by_volume", selector: { boolean: {} } }] : []),
+    ];
+  }
+
+  _designSchema() {
+    const L = (k) => t(this._hass, k);
+    const d = this._config.design;
+    return [
+      { name: "design", selector: this._sel(["none", ...DESIGNS].map((v) => ({ value: v, label: L(v) }))) },
+      ...(d && d !== "none"
         ? [
             {
               type: "grid",
               name: "",
               schema: [
-                ...(this._config.design === "neon" ? [{ name: "glow", selector: { number: { min: 0, max: 1, step: 0.1, mode: "slider" } } }] : []),
+                ...(d === "neon" ? [{ name: "glow", selector: { number: { min: 0, max: 1, step: 0.1, mode: "slider" } } }] : []),
                 { name: "shine", selector: { boolean: {} } },
                 { name: "tile", selector: { boolean: {} } },
               ],
             },
           ]
         : []),
+    ];
+  }
+
+  _extrasPosSchema() {
+    const L = (k) => t(this._hass, k);
+    return [
+      { name: "extras_position", selector: this._sel(EXTRA_POS.map((v) => ({ value: v, label: L(v) }))) },
+      ...(this._config.extras_position === "custom"
+        ? [
+            { name: "extras_x", selector: SLIDER_PCT },
+            { name: "extras_y", selector: SLIDER_PCT },
+          ]
+        : []),
+    ];
+  }
+
+  _alertSchema() {
+    return [
       {
         type: "grid",
         name: "",
         schema: [
-          {
-            name: "wave_style",
-            selector: { select: { mode: "dropdown", options: WAVE_STYLES.map((v) => ({ value: v, label: L(v) })) } },
-          },
+          { name: "alert_below", selector: { number: { mode: "box", step: "any" } } },
+          { name: "alert_above", selector: { number: { mode: "box", step: "any" } } },
+          { name: "alert_percent", selector: { boolean: {} } },
+          { name: "alert_icon", selector: { boolean: {} } },
+        ],
+      },
+      { name: "alert_color", selector: { text: {} } },
+    ];
+  }
+
+  _scaleSchema() {
+    const L = (k) => t(this._hass, k);
+    return [
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "scale_side", selector: this._sel([{ value: "right", label: L("right") }, { value: "left", label: L("left") }]) },
+          { name: "scale_numbers", selector: { boolean: {} } },
+          { name: "scale_step", selector: { number: { mode: "box", min: 0, step: "any" } } },
+        ],
+      },
+      { name: "scale_values", selector: { text: {} } },
+    ];
+  }
+
+  _trendSchema() {
+    const L = (k) => t(this._hass, k);
+    const cur = this._flat().trend_period;
+    const periods = Object.keys(TREND_PERIODS).map((v) => ({ value: v, label: L(TREND_PERIODS[v]) }));
+    if (!TREND_PERIODS[cur]) periods.push({ value: cur, label: cur });
+    return [
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "trend_period", selector: this._sel(periods) },
+          { name: "trend_unit", selector: this._sel([{ value: "sensor", label: L("trend_sensor") }, { value: "percent", label: L("trend_percent") }]) },
+        ],
+      },
+    ];
+  }
+
+  _advValuesSchema() {
+    const L = (k) => t(this._hass, k);
+    const c = this._config;
+    return [
+      { name: "attribute", selector: { attribute: { entity_id: c.entity } }, context: { filter_entity: "entity" } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { mode: "box", min: 0, max: 6, step: 1 } } },
+          { name: "show_name", selector: { boolean: {} } },
+          { name: "show_value", selector: { boolean: {} } },
+          { name: "display", selector: this._sel(["value", "percent", "both"].map((v) => ({ value: v, label: L(v) }))) },
+          { name: "value_position", selector: this._sel(VALUE_POS.map((v) => ({ value: v, label: L(v) }))) },
+        ],
+      },
+      ...(c.value_position === "custom"
+        ? [
+            { name: "value_x", selector: SLIDER_PCT },
+            { name: "value_y", selector: SLIDER_PCT },
+            { name: "value_size", selector: { number: { min: 8, max: 200, step: 1, mode: "box", unit_of_measurement: "px" } } },
+          ]
+        : []),
+    ];
+  }
+
+  _advSizeSchema() {
+    const L = (k) => t(this._hass, k);
+    const c = this._config;
+    return [
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "tank_width", selector: { text: {} } },
+          { name: "tank_height", selector: { text: {} } },
+          { name: "tank_align", selector: this._sel(TANK_ALIGN.map((v) => ({ value: v, label: L(v) }))) },
+          ...(c.tank_align === "custom" ? [] : [{ name: "tank_valign", selector: this._sel(TANK_VALIGN.map((v) => ({ value: v, label: L(v) }))) }]),
+          { name: "tank_stretch", selector: { boolean: {} } },
+        ],
+      },
+      ...(c.tank_align === "custom"
+        ? [
+            { name: "tank_x", selector: SLIDER_PCT },
+            { name: "tank_y", selector: SLIDER_PCT },
+          ]
+        : []),
+    ];
+  }
+
+  _advWavesSchema() {
+    const L = (k) => t(this._hass, k);
+    return [
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "wave_style", selector: this._sel(WAVE_STYLES.map((v) => ({ value: v, label: L(v) }))) },
           { name: "wave_speed", selector: { number: { min: 0, max: 3, step: 0.1, mode: "slider" } } },
           { name: "wave_height", selector: { number: { min: 0, max: 20, step: 1, mode: "slider" } } },
           { name: "height", selector: { number: { min: 80, max: 600, step: 10, mode: "box", unit_of_measurement: "px" } } },
           { name: "bubbles", selector: { boolean: {} } },
-          { name: "by_volume", selector: { boolean: {} } },
         ],
       },
+    ];
+  }
+
+  _markerSchema(kind, entity) {
+    const L = (k) => t(this._hass, k);
+    return [
       {
         type: "grid",
         name: "",
         schema: [
-          { name: "show_name", selector: { boolean: {} } },
-          { name: "show_value", selector: { boolean: {} } },
-          {
-            name: "display",
-            selector: { select: { mode: "dropdown", options: ["value", "percent", "both"].map((v) => ({ value: v, label: L(v) })) } },
-          },
-          {
-            name: "value_position",
-            selector: { select: { mode: "dropdown", options: VALUE_POS.map((v) => ({ value: v, label: L(v) })) } },
-          },
-          {
-            name: "extras_position",
-            selector: { select: { mode: "dropdown", options: EXTRA_POS.map((v) => ({ value: v, label: L(v) })) } },
-          },
+          { name: "label", selector: { text: {} } },
+          { name: "kind", selector: this._sel(["value", "percent", "entity"].map((v) => ({ value: v, label: L("kind_" + v) }))) },
         ],
       },
-      ...(this._config.value_position === "custom"
-        ? [
-            { name: "value_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-            { name: "value_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-            { name: "value_size", selector: { number: { min: 8, max: 200, step: 1, mode: "box", unit_of_measurement: "px" } } },
-          ]
-        : []),
-      ...(this._config.extras_position === "custom"
-        ? [
-            { name: "extras_x", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-            { name: "extras_y", selector: { number: { min: 0, max: 100, step: 1, mode: "slider", unit_of_measurement: "%" } } },
-          ]
-        : []),
+      kind === "entity"
+        ? {
+            type: "grid",
+            name: "",
+            schema: [
+              { name: "entity", required: true, selector: { entity: { domain: ["sensor", "input_number", "number", "counter"] } } },
+              { name: "attribute", selector: { attribute: { entity_id: entity } }, context: { filter_entity: "entity" } },
+            ],
+          }
+        : kind === "percent"
+        ? { name: "percent", selector: SLIDER_PCT }
+        : { name: "value", selector: { number: { mode: "box", step: "any" } } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "line_color", selector: { text: {} } },
+          { name: "style", selector: this._sel(MARKER_STYLES.map((v) => ({ value: v, label: L(v) }))) },
+        ],
+      },
     ];
   }
 
@@ -1559,9 +2154,58 @@ class WaveTankCardEditor extends HTMLElement {
     ];
   }
 
+  /** A change in one of the forms (flat keys) → new config. */
+  _onChange(ch) {
+    const next = { ...this._config };
+    for (const [k, v] of Object.entries(ch)) {
+      const empty = v === "" || v === undefined || v === null;
+      if (NESTED[k]) {
+        const [o, p, dflt] = NESTED[k];
+        const cur = next[o];
+        const obj = typeof cur === "object" && cur ? { ...cur } : typeof cur === "string" ? { period: cur } : {};
+        let val = v;
+        if (k === "scale_values") {
+          val = String(v ?? "")
+            .split(/[;,]/)
+            .map((x) => num(x.trim(), NaN))
+            .filter(Number.isFinite);
+          if (!val.length) val = undefined;
+        }
+        if (val === undefined || val === null || val === "" || val === dflt) delete obj[p];
+        else obj[p] = val;
+        next[o] = obj;
+      } else if (k === "design") {
+        if (empty || v === "none") delete next.design;
+        else next.design = v;
+      } else if (empty) delete next[k];
+      else next[k] = v;
+    }
+    const al = next.alert;
+    if (al && typeof al === "object" && al.below === undefined && al.above === undefined) delete next.alert;
+    this._fire(next);
+  }
+
+  /** Switching a feature on gives it a first, visible setting; switching off only hides it. */
+  _enable(f) {
+    const c = this._config;
+    const next = { ...c };
+    const min = num(c.min, 0);
+    const max = num(c.max, 100);
+    if (f === "scale" && (c.scale === undefined || c.scale === null)) next.scale = {};
+    else if (f === "trend" && (c.trend === undefined || c.trend === null)) next.trend = { period: "24h" };
+    else if (f === "alert" && (c.alert === undefined || c.alert === null)) next.alert = { below: Math.round((min + (max - min) * 0.2) * 100) / 100 };
+    else if (f === "markers" && !(Array.isArray(c.markers) && c.markers.length)) next.markers = [{ percent: 20, style: "dashed" }];
+    else return;
+    this._fire(next);
+    this._render();
+  }
+
   _render() {
     if (!this.shadowRoot) return;
+    const L = (k) => t(this._hass, k);
     if (!this._root) {
+      const feat = (f, inner) =>
+        `<div class="feat" data-f="${f}"><label class="sw"><input type="checkbox" data-f="${f}"><span class="track"></span><span class="ft"></span></label><div class="body" hidden>${inner}</div></div>`;
       this.shadowRoot.innerHTML = `
         <style>
           .th-title { font-weight: 500; margin: 20px 0 4px; }
@@ -1584,30 +2228,53 @@ class WaveTankCardEditor extends HTMLElement {
           .extra .hint { margin: 10px 0 6px; }
           .fallback { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
           .fallback label { display: flex; flex-direction: column; font-size: 0.85em; color: var(--secondary-text-color); gap: 2px; }
-          .fallback label.cb { flex-direction: row; align-items: center; gap: 6px; grid-column: 1 / -1; }
-          .fallback input[type=text], .fallback input[type=number] {
+          .fallback label.cb { flex-direction: row; align-items: center; gap: 6px; }
+          .fallback input[type=text], .fallback input[type=number], .fallback select {
             padding: 6px 8px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc);
             background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit;
           }
+          .feat { border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); margin-top: 14px; padding-top: 10px; }
+          .feat .body { padding-top: 10px; }
+          .feat .body[hidden], details:not([open]) > .adv-body { display: none; }
+          .sw { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; user-select: none; }
+          .sw input { position: absolute; opacity: 0; pointer-events: none; }
+          .sw .track { flex: none; width: 36px; height: 20px; border-radius: 10px; background: var(--disabled-text-color, #9e9e9e); position: relative; transition: background .15s; }
+          .sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); transition: left .15s; }
+          .sw input:checked + .track { background: var(--primary-color, #03a9f4); }
+          .sw input:checked + .track::after { left: 18px; }
+          .sw input:focus-visible + .track { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+          details.adv { border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); margin-top: 14px; padding-top: 10px; }
+          details.adv > summary { cursor: pointer; font-weight: 500; }
+          .adv-body .th-title:first-child { margin-top: 12px; }
         </style>
-        <div id="form"></div>
+        <div id="core"></div>
         <div class="th-title color-title"></div>
         <div class="row" id="colorrow">
           <input type="color" id="cpick">
           <input type="text" id="ctext" placeholder="#2196f3">
         </div>
-        <div class="th-title"></div>
-        <div class="hint"></div>
+        <div class="th-title thr-title"></div>
+        <div class="hint thr-hint"></div>
         <div id="th"></div>
         <button id="add"></button>
-        <div class="th-title ex-title"></div>
-        <div class="hint ex-hint"></div>
-        <div id="extras"></div>
-        <button id="add-extra"></button>
+        ${feat("design", `<div id="f-design"></div>`)}
+        ${feat("extras", `<div class="hint ex-hint"></div><div id="f-expos"></div><div id="extras"></div><button id="add-extra"></button>`)}
+        ${feat("markers", `<div class="hint mk-hint"></div><div id="markers"></div><button id="add-marker"></button>`)}
+        ${feat("alert", `<div class="hint al-hint"></div><div id="f-alert"></div>`)}
+        ${feat("scale", `<div class="hint sc-hint"></div><div id="f-scale"></div>`)}
+        ${feat("trend", `<div class="hint tr-hint"></div><div id="f-trend"></div>`)}
+        <details class="adv"><summary class="adv-sum"></summary><div class="adv-body">
+          <div class="th-title adv-t1"></div><div id="f-adv1"></div>
+          <div class="th-title adv-t2"></div><div id="f-adv2"></div>
+          <div class="th-title adv-t3"></div><div id="f-adv3"></div>
+        </div></details>
       `;
       this._root = true;
-      const pick = this.shadowRoot.getElementById("cpick");
-      const text = this.shadowRoot.getElementById("ctext");
+      const $ = (id) => this.shadowRoot.getElementById(id);
+      const mk = (id) => (this._boxes[id] = new FormBox($(id), (k) => t(this._hass, k), (ch) => this._onChange(ch)));
+      ["core", "f-design", "f-expos", "f-alert", "f-scale", "f-trend", "f-adv1", "f-adv2", "f-adv3"].forEach(mk);
+      const pick = $("cpick");
+      const text = $("ctext");
       pick.addEventListener("input", () => {
         text.value = pick.value;
         this._setColor(pick.value);
@@ -1616,55 +2283,68 @@ class WaveTankCardEditor extends HTMLElement {
         this._setColor(text.value.trim());
         this._syncColor();
       });
-      this.shadowRoot.getElementById("add").addEventListener("click", () => {
+      $("add").addEventListener("click", () => {
         const list = [...(this._config.thresholds || [])];
         const last = list.length ? num(list[list.length - 1].value, 0) : num(this._config.min, 0);
         list.push({ value: last + 10, color: "#ff9800" });
         this._setThresholds(list);
       });
-      this.shadowRoot.getElementById("add-extra").addEventListener("click", () => {
-        this._setExtras([...this._extrasList(), { entity: "" }]);
-      });
+      $("add-extra").addEventListener("click", () => this._setExtras([...this._extrasList(), { entity: "" }]));
+      $("add-marker").addEventListener("click", () => this._setMarkers([...this._markersList(), { percent: 50, style: "dashed" }]));
+      this.shadowRoot.querySelectorAll(".sw input").forEach((cb) =>
+        cb.addEventListener("change", () => {
+          const f = cb.dataset.f;
+          this._on[f] = cb.checked;
+          if (cb.checked) this._enable(f);
+          this._applyVis();
+        })
+      );
     }
 
-    const L = (k) => t(this._hass, k);
-    this.shadowRoot.querySelector(".th-title").textContent = L("thresholds");
-    this.shadowRoot.querySelector(".hint").textContent = L("thresholds_hint");
-    this.shadowRoot.getElementById("add").textContent = `+ ${L("add_threshold")}`;
-    this.shadowRoot.querySelector(".ex-title").textContent = L("extras");
-    this.shadowRoot.querySelector(".ex-hint").textContent = L("extras_hint");
-    this.shadowRoot.getElementById("add-extra").textContent = `+ ${L("add_extra")}`;
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const q = (sel) => this.shadowRoot.querySelector(sel);
+    q(".color-title").textContent = L("color");
+    q(".thr-title").textContent = L("thresholds");
+    q(".thr-hint").textContent = L("thresholds_hint");
+    $("add").textContent = `+ ${L("add_threshold")}`;
+    q(".ex-hint").textContent = L("extras_hint");
+    $("add-extra").textContent = `+ ${L("add_extra")}`;
+    q(".mk-hint").textContent = L("markers_hint");
+    $("add-marker").textContent = `+ ${L("add_marker")}`;
+    q(".al-hint").textContent = L("alert_hint");
+    q(".sc-hint").textContent = L("scale_hint");
+    q(".tr-hint").textContent = L("trend_hint");
+    q(".adv-sum").textContent = L("advanced");
+    q(".adv-t1").textContent = L("adv_values");
+    q(".adv-t2").textContent = L("adv_size");
+    q(".adv-t3").textContent = L("adv_waves");
+    this.shadowRoot.querySelectorAll(".feat").forEach((el) => (el.querySelector(".ft").textContent = L("f_" + el.dataset.f)));
 
-    // ha-form (only available inside Home Assistant)
-    const formHost = this.shadowRoot.getElementById("form");
-    if (customElements.get("ha-form")) {
-      if (!this._form) {
-        this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => L(s.name);
-        this._form.addEventListener("value-changed", (ev) => {
-          ev.stopPropagation();
-          const next = { ...this._config, ...ev.detail.value };
-          if (this._config.color !== undefined) next.color = this._config.color;
-          else delete next.color;
-          for (const k of Object.keys(next)) if (next[k] === "" || next[k] === undefined) delete next[k];
-          if (next.design === "none") delete next.design;
-          this._fire(next);
-        });
-        formHost.appendChild(this._form);
-      }
-      this._form.hass = this._hass;
-      this._form.schema = this._schema();
-      const free = {};
-      if (this._config.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
-      if (this._config.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
-      if (this._config.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
-      this._form.data = { ...DEFAULTS, design: "none", ...free, ...this._config };
-    }
+    const flat = this._flat();
+    const B = this._boxes;
+    B.core.set(this._coreSchema(), flat, this._hass);
+    B["f-design"].set(this._designSchema(), flat, this._hass);
+    B["f-expos"].set(this._extrasPosSchema(), flat, this._hass);
+    B["f-alert"].set(this._alertSchema(), flat, this._hass);
+    B["f-scale"].set(this._scaleSchema(), flat, this._hass);
+    B["f-trend"].set(this._trendSchema(), flat, this._hass);
+    B["f-adv1"].set(this._advValuesSchema(), flat, this._hass);
+    B["f-adv2"].set(this._advSizeSchema(), flat, this._hass);
+    B["f-adv3"].set(this._advWavesSchema(), flat, this._hass);
 
-    this.shadowRoot.querySelector(".color-title").textContent = L("color");
+    this._applyVis();
     this._syncColor();
     this._renderThresholds();
     this._renderExtras();
+    this._renderMarkers();
+  }
+
+  _applyVis() {
+    this.shadowRoot.querySelectorAll(".feat").forEach((el) => {
+      const on = !!this._on[el.dataset.f];
+      el.querySelector(".body").hidden = !on;
+      el.querySelector(".sw input").checked = on;
+    });
   }
 
   _syncColor() {
@@ -1679,7 +2359,6 @@ class WaveTankCardEditor extends HTMLElement {
     const next = { ...this._config };
     if (value) next.color = value;
     else delete next.color;
-    if (this._form) this._form.data = { ...DEFAULTS, ...next };
     this._fire(next);
   }
 
@@ -1730,6 +2409,75 @@ class WaveTankCardEditor extends HTMLElement {
     else delete next.thresholds;
     this._fire(next);
     if (rerender) this._renderThresholds();
+  }
+
+  /* ----- markers ----- */
+
+  _markersList() {
+    return (Array.isArray(this._config.markers) ? this._config.markers : []).map((m) => ({ ...m }));
+  }
+
+  _setMarkers(list) {
+    const next = { ...this._config };
+    if (list.length) next.markers = list;
+    else delete next.markers;
+    this._fire(next);
+    this._renderMarkers();
+  }
+
+  _markerKind(m) {
+    return m.entity !== undefined ? "entity" : m.percent !== undefined ? "percent" : "value";
+  }
+
+  _patchMarker(i, ch) {
+    const list = this._markersList();
+    const m = { ...list[i] };
+    const min = num(this._config.min, 0);
+    const max = num(this._config.max, 100);
+    for (const [k, v] of Object.entries(ch)) {
+      if (k === "kind") {
+        delete m.value;
+        delete m.percent;
+        delete m.entity;
+        delete m.attribute;
+        if (v === "percent") m.percent = 50;
+        else if (v === "entity") m.entity = "";
+        else m.value = Math.round(((min + max) / 2) * 100) / 100;
+      } else m[k === "line_color" ? "color" : k] = v;
+    }
+    for (const k of Object.keys(m)) if (k !== "entity" && (m[k] === "" || m[k] === undefined || m[k] === null)) delete m[k];
+    list[i] = m;
+    const next = { ...this._config, markers: list };
+    this._fire(next);
+    if (ch.kind) this._renderMarkers();
+  }
+
+  _renderMarkers() {
+    const host = this.shadowRoot.getElementById("markers");
+    if (!host) return;
+    const list = this._markersList();
+    const L = (k) => t(this._hass, k);
+    const kinds = list.map((m) => this._markerKind(m)).join(",");
+    if (!this._mkBoxes || this._mkBoxes.length !== list.length || this._mkKinds !== kinds) {
+      this._mkKinds = kinds;
+      host.innerHTML = "";
+      this._mkBoxes = list.map((_, i) => {
+        const box = document.createElement("div");
+        box.className = "extra";
+        box.innerHTML = `<div class="extra-head"><span></span><button class="del" title="✕">✕</button></div><div class="mk-form"></div>`;
+        box.querySelector(".del").addEventListener("click", () => this._setMarkers(this._markersList().filter((_, j) => j !== i)));
+        const fb = new FormBox(box.querySelector(".mk-form"), (k) => t(this._hass, k), (ch) => this._patchMarker(i, ch));
+        host.appendChild(box);
+        return { box, fb };
+      });
+    }
+    list.forEach((m, i) => {
+      const { box, fb } = this._mkBoxes[i];
+      box.querySelector(".extra-head span").textContent = `${L("marker")} ${i + 1}`;
+      const kind = this._markerKind(m);
+      const data = { label: m.label, kind, value: m.value, percent: m.percent, entity: m.entity, attribute: m.attribute, line_color: m.color, style: m.style || "dashed" };
+      fb.set(this._markerSchema(kind, m.entity), data, this._hass);
+    });
   }
 
   /* ----- additional values (extras) ----- */
@@ -1873,11 +2621,19 @@ const states = {
   "sensor.temperatur": { entity_id: "sensor.temperatur", state: "24.5", attributes: { friendly_name: "Wassertemperatur", unit_of_measurement: "°C" } },
   "sensor.leitwert": { entity_id: "sensor.leitwert", state: "845", attributes: { friendly_name: "Leitwert", unit_of_measurement: "µS/cm" } },
   "sensor.ph": { entity_id: "sensor.ph", state: "7.2", attributes: { friendly_name: "pH-Wert" } },
-  "sensor.solar_a": { entity_id: "sensor.solar_a", state: "5.6", attributes: { friendly_name: "Solar A", unit_of_measurement: "kWh" } },
-  "sensor.solar_b": { entity_id: "sensor.solar_b", state: "5.9", attributes: { friendly_name: "Solar B", unit_of_measurement: "kWh" } },
+  "sensor.heizoel_tank": { entity_id: "sensor.heizoel_tank", state: "1840", attributes: { friendly_name: "Heizöl", unit_of_measurement: "L" } },
+  "sensor.regentonne": { entity_id: "sensor.regentonne", state: "72", attributes: { friendly_name: "Regentonne", unit_of_measurement: "%" } },
+  "sensor.heizoel_leer": { entity_id: "sensor.heizoel_leer", state: "12", attributes: { friendly_name: "Heizöl (fast leer)", unit_of_measurement: "%" } },
+  "sensor.sollwert": { entity_id: "sensor.sollwert", state: "4100", attributes: { friendly_name: "Sollwert", unit_of_measurement: "L" } },
   "sensor.offline": { entity_id: "sensor.offline", state: "unavailable", attributes: { friendly_name: "Pool (offline)" } },
 };
-const makeHass = () => ({ states: { ...states }, locale: { language: "de" }, language: "de" });
+// simulated history for the trend: the value at the start of the period was 7 % lower
+const callWS = async (msg) => {
+  const e = msg.entity_ids[0];
+  const cur = parseFloat(states[e].state);
+  return { [e]: [ { s: String(Math.round(cur * 0.93 * 10) / 10), lu: Date.parse(msg.start_time) / 1000 }, { s: states[e].state, lu: Date.now() / 1000 - 600 } ] };
+};
+const makeHass = () => ({ states: { ...states }, locale: { language: "de" }, language: "de", callWS });
 
 const configs = [
   { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Wassertank", min: 0, max: 5000, shape: "tank", display: "both", decimals: 0 },
@@ -1909,10 +2665,20 @@ const configs = [
     tank_height: "70%", tank_align: "right", tank_valign: "bottom", value_position: "beside", display: "both" },
   { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: breit gestreckt", shape: "tank", min: 0, max: 5000, decimals: 0, color: "#039be5",
     height: 140, tank_width: "100%", tank_height: "100%", tank_stretch: true },
-  { type: "custom:wave-tank-card", entity: "sensor.solar_a", name: "Solar A", design: "neon", color: "#f5a300", min: 0, max: 8, decimals: 1, height: 170 },
-  { type: "custom:wave-tank-card", entity: "sensor.solar_b", name: "Solar B", design: "neon", color: "#00d0e8", min: 0, max: 8, decimals: 1, height: 170, shape: "cylinder" },
-  { type: "custom:wave-tank-card", entity: "sensor.solar_a", name: "Glas, ohne Kachel", design: "glass", tile: false, color: "#7e57c2", min: 0, max: 8, decimals: 1, height: 150, shape: "round" },
+  { type: "custom:wave-tank-card", entity: "sensor.heizoel_tank", name: "Heizöl", design: "neon", color: "#f5a300", min: 0, max: 2500, decimals: 0, height: 170 },
+  { type: "custom:wave-tank-card", entity: "sensor.regentonne", name: "Regentonne", design: "neon", color: "#00d0e8", display: "percent", height: 170, shape: "cylinder" },
+  { type: "custom:wave-tank-card", entity: "sensor.regentonne", name: "Glas, ohne Kachel", design: "glass", tile: false, color: "#7e57c2", display: "percent", height: 150, shape: "round" },
   { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Calm, liegend", design: "calm", color: "#26a69a", min: 0, max: 5000, decimals: 0, display: "both", height: 150, shape: "horizontal_dished", by_volume: true },
+  { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Markierungen", shape: "tank", min: 0, max: 5000, decimals: 0, markers: [
+      { value: 4500, label: "Max", color: "#e53935", style: "dashed" },
+      { entity: "sensor.sollwert", label: "Soll", color: "#43a047", style: "solid" },
+      { percent: 20, label: "Min", style: "dotted" } ] },
+  { type: "custom:wave-tank-card", entity: "sensor.zisterne", name: "Neu: Skala", shape: "cylinder", color: "#26a69a", display: "percent", scale: true },
+  { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Skala nach Volumen", shape: "horizontal_dished", by_volume: true, min: 0, max: 5000, decimals: 0, height: 150, scale: { step: 1000 }, tank_diameter: 1600, tank_length: 4000 },
+  { type: "custom:wave-tank-card", entity: "sensor.heizoel_leer", name: "Neu: Alarm unter 20 %", shape: "cylinder", color: "#8d6e63", display: "percent", alert: { below: 20 } },
+  { type: "custom:wave-tank-card", entity: "sensor.heizoel_leer", name: "Alarm + Neon", design: "neon", color: "#00d0e8", display: "percent", alert: { below: 20, color: "#ff9800" } },
+  { type: "custom:wave-tank-card", entity: "sensor.wassertank", name: "Neu: Trend 24 h", shape: "round", min: 0, max: 5000, decimals: 0, display: "both", trend: "24h" },
+  { type: "custom:wave-tank-card", entity: "sensor.zisterne", name: "Glass: Skala + Trend", design: "glass", color: "#f5a300", display: "percent", scale: true, trend: { period: "7d", unit: "percent" } },
   { type: "custom:wave-tank-card", entity: "sensor.offline", shape: "tank" },
 ];
 
@@ -1953,6 +2719,7 @@ applyStyle();
 function toYaml(o, ind = "") {
   return Object.entries(o).map(([k, v]) => {
     if (Array.isArray(v)) return `${ind}${k}:\n` + v.map((x) => `${ind}  - ` + toYaml(x, ind + "    ").trimStart()).join("\n");
+    if (v && typeof v === "object") return `${ind}${k}:\n` + toYaml(v, ind + "  ");
     return `${ind}${k}: ${typeof v === "string" && /[#:]/.test(v) ? JSON.stringify(v) : v}`;
   }).join("\n");
 }

@@ -30,3 +30,11 @@ extras:                  # additional values / Zusatzwerte
   - entity: sensor.oil_tank_temperature
     icon: mdi:thermometer
     decimals: 1
+markers:                 # lines at values / Linien bei Werten
+  - value: 500
+    label: Min
+    style: dotted
+alert:                   # pulsing border below the limit / pulsierender Rand unter der Grenze
+  below: 500
+scale: true              # tick marks and numbers / Skala
+trend: 24h               # change over 24 h / Änderung über 24 h

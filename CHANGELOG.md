@@ -2,6 +2,17 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.6.0
+
+- New `markers`: dashed, solid or dotted lines at a fixed `value`, a `percent` of the range, or following a second sensor (`entity`, optional `attribute`), each with `label` and `color`. Inside the container, label next to the line, works in all shapes; with `by_volume` the lines follow the volume mapping like the level.
+- New `alert`: below (`below`) or above (`above`) a limit the card shows a pulsing border and a warning icon (`color`, `icon`, `percent` optional). Works with all designs, respects `prefers-reduced-motion`.
+- New `scale`: tick marks and numbers inside the container like a measuring cup. Default 0 / 25 / 50 / 75 / 100 %; custom with `step` or `values` (sensor unit), `side: left | right`, `numbers: false`. Volume-aware with `by_volume`.
+- New `trend`: change indicator ("▲ +3 L · 24 h") computed from the Home Assistant history, `trend: 24h` or `{period: 1h | 6h | 24h | 7d …, unit: sensor | percent}`. Loaded lazily, cached, refreshed every few minutes; without history nothing is shown.
+- Visual editor reorganised: core settings (entity, name, min / max, shape, color, thresholds) stay visible. Each feature (design, additional values, markers, alert, scale, trend) has a small switch and shows its settings only while the switch is on; the switch only controls what the editor shows and never deletes settings. Switches start on automatically when the option is already set. Less common settings moved into a collapsible "Advanced / Erweitert" section.
+- Design `glass`: better text contrast (title, trend, chips) on the light glass tile.
+- Docs: German preview images for `README.de.md` (`docs/*-de.png`), new feature images, examples `markers.yaml`, `alert.yaml`, `scale.yaml`, `trend.yaml`, demo extended.
+- Without the new options nothing changes: existing configurations render exactly as before (checked pixel by pixel; only the title color of design `glass` is intentionally different).
+
 ## 0.5.0
 
 - New option `design: calm | neon | glass` gives the container a dashboard look: card background, border and glow are derived automatically from the liquid color (also with color thresholds and `color_by`), the number is shown big with a small unit, and light effects (rays, caustics, rim light, inner shadow) are added.

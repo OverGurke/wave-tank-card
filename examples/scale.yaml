@@ -1,0 +1,14 @@
+# Scale: tick marks and numbers inside the container, like a measuring cup / Skala wie bei einem Messbecher
+type: custom:wave-tank-card
+entity: sensor.rain_barrel_level
+name: Rain barrel
+shape: cylinder
+color: "#26a69a"
+scale: true              # default: 0, 25, 50, 75, 100 % of the range / Standard: 0, 25, 50, 75, 100 %
+# or customised / oder angepasst:
+# scale:
+#   step: 100            # tick every 100 (sensor unit) / Strich alle 100
+#   values: [0, 250, 1000]   # explicit ticks (sensor unit) / feste Striche
+#   side: left           # left | right (default right)
+#   numbers: false       # ticks only / nur Striche
+# With by_volume the ticks follow the volume mapping / mit by_volume folgen die Striche dem Volumen
