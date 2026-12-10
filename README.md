@@ -26,6 +26,12 @@ An animated liquid level card for Home Assistant. A container (tank, cylinder, r
 
 ### HACS (recommended)
 
+One click (opens the repository in your own Home Assistant via My Home Assistant):
+
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=OverGurke&repository=wave-tank-card&category=plugin)
+
+Or manually:
+
 1. Open HACS → ⋮ (top right) → **Custom repositories**.
 2. Add `https://github.com/OverGurke/wave-tank-card`, category **Dashboard** (called *Lovelace* / *Plugin* in older versions).
 3. Search for **Wave Tank Card**, install it, and reload the browser.

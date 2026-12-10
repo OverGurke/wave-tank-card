@@ -23,6 +23,12 @@ Eine animierte Füllstandskarte für Home Assistant. Ein Behälter (Tank, Zylind
 
 ### HACS (empfohlen)
 
+Mit einem Klick (öffnet das Repository über My Home Assistant direkt in deinem Home Assistant):
+
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=OverGurke&repository=wave-tank-card&category=plugin)
+
+Oder manuell:
+
 1. HACS öffnen → ⋮ (oben rechts) → **Benutzerdefinierte Repositories**.
 2. `https://github.com/OverGurke/wave-tank-card` eintragen, Kategorie **Dashboard** (in älteren Versionen *Lovelace* / *Plugin*).
 3. Nach **Wave Tank Card** suchen, installieren und den Browser neu laden.
