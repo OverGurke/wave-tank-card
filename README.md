@@ -31,7 +31,7 @@ Realistic waves and rising bubbles:
 - Two wave styles: `classic` and `realistic` (depth gradient, surface sheen, irregular natural motion), plus a CPU-friendly `realistic-performance`
 - Optional rising bubbles in every shape, from the bottom of the container up to the surface
 - Fill level follows any numeric entity (or one of its attributes), with configurable `min` / `max`
-- Five container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank)
+- Six container shapes: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder tank), `horizontal_dished` (horizontal tank with dished / torispherical ends, e.g. underground tanks)
 - Fixed color or color thresholds (e.g. red when the oil tank is almost empty)
 - Show the value, the percentage, or both, inside, below or next to the container, or anywhere on the card (`value_position: custom`)
 - Free container size (px or %) and position (left / center / right, top / middle / bottom, or free X/Y); automatic by default
@@ -82,7 +82,7 @@ entity: sensor.water_tank_level
 | `max` | number | `100` | Value shown as full |
 | `unit` | string | entity unit | Override the unit |
 | `decimals` | number | auto | Number of decimal places |
-| `shape` | string | `tank` | `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder) |
+| `shape` | string | `tank` | `tank`, `cylinder`, `round`, `bottle`, `horizontal` (horizontal cylinder), `horizontal_dished` (horizontal tank with dished ends, see below) |
 | `color` | string | `#2196f3` | Liquid color, any CSS color incl. `var(--primary-color)` |
 | `thresholds` | list | – | Color thresholds, see below |
 | `wave_style` | string | `classic` | `classic` (simple waves), `realistic` (depth gradient, surface sheen, smooth irregular waves and bubbles, drawn frame by frame), `realistic-performance` (same look, but CSS-only animation, lighter on old tablets / wall panels) |
@@ -90,7 +90,8 @@ entity: sensor.water_tank_level
 | `wave_height` | number | `6` | Wave amplitude, `0`–`20` |
 | `height` | number | `200` | Height of the container area in px |
 | `bubbles` | boolean | `true` | Rising bubbles in the liquid (all shapes; set `false` to turn them off) |
-| `by_volume` | boolean | `false` | For `round` and `horizontal`: fill height follows the volume instead of being linear (a horizontal tank at 50 % volume is half full, at 25 % volume the level is lower than a quarter of the height) |
+| `by_volume` | boolean | `false` | For `round`, `horizontal` and `horizontal_dished`: fill height follows the volume instead of being linear (a horizontal tank at 50 % volume is half full, at 25 % volume the level is lower than a quarter of the height) |
+| `tank_diameter` / `tank_length` | number | – | Only for `horizontal_dished`: diameter and overall length (incl. heads) in the same unit, e.g. mm. Only the ratio matters; without them L/D = 2.5 is assumed |
 | `show_name` | boolean | `true` | Show the title |
 | `show_value` | boolean | `true` | Show the value |
 | `display` | string | `value` | `value`, `percent`, `both` |
@@ -217,6 +218,35 @@ extras:
 - The card width comes from the dashboard (columns in a sections dashboard); the card area height is `height`.
 
 In the visual editor these fields are right below **Container shape**. The editor preview shows the result immediately.
+
+### Horizontal tank with dished ends (`horizontal_dished`)
+
+Many underground and garden tanks (heating oil, rainwater, LPG) are horizontal cylinders closed with dished ("Klöpper", torispherical) heads. With `by_volume: true` the card converts the volume (your sensor value between `min` and `max`) into the matching fill height of that geometry.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.heating_oil_liters
+name: Underground tank
+shape: horizontal_dished
+min: 0
+max: 17970              # tank volume in L
+unit: L
+by_volume: true
+tank_diameter: 2500     # mm, any unit works, only the ratio matters
+tank_length: 4000       # overall length incl. both heads, same unit
+```
+
+In the visual editor, the diameter and length fields appear only when this shape is selected.
+
+LPG tanks in the garden (e.g. 2.7 t / about 6,400 L, typically about Ø 1250 × 5400 mm, check your data sheet) fit this shape too, see [`examples/gas-tank.yaml`](examples/gas-tank.yaml). They are filled to about 85 % only: keep `max: 100` to see the real share of the tank, or set `max: 85` if a full fill should look full. With Ø 1250 × 5400 mm, 85 % of the volume stands at 79 % of the height.
+
+How it is calculated:
+
+- Heads per DIN 28011 (torispherical "Klöpperboden"): crown radius = D, knuckle radius = 0.1 D, head depth ≈ 0.194 D. Wall thickness is ignored (inner = outer dimensions).
+- `tank_length` is the overall length including both heads; the straight cylinder part is `L − 2 × 0.194 D`.
+- Volume at a level = straight part (circular segment × length) + 2 × head part. The head part is integrated numerically along the axis (circular segment of each head slice); the resulting curve is inverted by bisection.
+- Checks: full tank = 100 %, half height = 50 % (symmetry), empty = 0 %. One head holds 0.0990 D³ (literature ≈ 0.1 D³). Example 2500 × 4000 mm: head depth 484 mm, straight part 3031 mm, 17.97 m³ in total; 10 % of the height holds 4.8 % of the volume (plain cylinder: 5.2 %), 25 % height holds 18.9 %, 20 % volume stands at 26 % of the height.
+- Real tanks differ slightly depending on the manufacturer (other head shapes such as semi-elliptical heads, wall thickness, sensor position), so the display is a close approximation, not a calibrated tank chart. The drawing is schematic and does not change with L/D.
 
 ### Theming
 

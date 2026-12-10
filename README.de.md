@@ -31,7 +31,7 @@ Realistische Wellen und aufsteigende Blasen:
 - Zwei Wellen-Stile: `classic` und `realistic` (Tiefenverlauf, Glanz auf der Oberfläche, unregelmäßige natürliche Bewegung), dazu ein sparsamer Stil `realistic-performance`
 - Optional aufsteigende Luftblasen in jeder Form, vom Behälterboden bis zur Oberfläche
 - Füllstand folgt jeder numerischen Entität (oder einem ihrer Attribute), `min` / `max` einstellbar
-- Fünf Behälterformen: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder)
+- Sechs Behälterformen: `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder), `horizontal_dished` (liegender Tank mit Klöpperboden, z. B. Erdtanks)
 - Feste Farbe oder Farbschwellen (z. B. rot, wenn der Öltank fast leer ist)
 - Anzeige von Wert, Prozent oder beidem, im, unter oder neben dem Behälter oder frei auf der Karte (`value_position: custom`)
 - Freie Behältergröße (px oder %) und Position (links / Mitte / rechts, oben / Mitte / unten oder frei X/Y); standardmäßig automatisch
@@ -82,7 +82,7 @@ entity: sensor.wassertank_fuellstand
 | `max` | Zahl | `100` | Wert, der als voll angezeigt wird |
 | `unit` | Text | Einheit der Entität | Einheit überschreiben |
 | `decimals` | Zahl | automatisch | Nachkommastellen |
-| `shape` | Text | `tank` | `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder) |
+| `shape` | Text | `tank` | `tank`, `cylinder`, `round`, `bottle`, `horizontal` (liegender Zylinder), `horizontal_dished` (liegender Tank mit Klöpperboden, siehe unten) |
 | `color` | Text | `#2196f3` | Flüssigkeitsfarbe, jede CSS-Farbe inkl. `var(--primary-color)` |
 | `thresholds` | Liste | – | Farbschwellen, siehe unten |
 | `wave_style` | Text | `classic` | `classic` (einfache Wellen), `realistic` (Tiefenverlauf, Oberflächenglanz, weiche unregelmäßige Wellen und Blasen, Bild für Bild gezeichnet), `realistic-performance` (gleiche Optik, aber reine CSS-Animation, schont ältere Tablets / Wandpanels) |
@@ -90,7 +90,8 @@ entity: sensor.wassertank_fuellstand
 | `wave_height` | Zahl | `6` | Wellenhöhe, `0`–`20` |
 | `height` | Zahl | `200` | Höhe des Behälterbereichs in px |
 | `bubbles` | Ja/Nein | `true` | Aufsteigende Luftblasen (alle Formen; `false` schaltet sie ab) |
-| `by_volume` | Ja/Nein | `false` | Für `round` und `horizontal`: Füllhöhe folgt dem Volumen statt linear (ein liegender Tank mit 25 % Volumen steht niedriger als ein Viertel der Höhe) |
+| `by_volume` | Ja/Nein | `false` | Für `round`, `horizontal` und `horizontal_dished`: Füllhöhe folgt dem Volumen statt linear (ein liegender Tank mit 25 % Volumen steht niedriger als ein Viertel der Höhe) |
+| `tank_diameter` / `tank_length` | Zahl | – | Nur für `horizontal_dished`: Durchmesser und Gesamtlänge (inkl. Böden) in derselben Einheit, z. B. mm. Es zählt nur das Verhältnis; ohne Angabe wird L/D = 2,5 angenommen |
 | `show_name` | Ja/Nein | `true` | Titel anzeigen |
 | `show_value` | Ja/Nein | `true` | Wert anzeigen |
 | `display` | Text | `value` | `value` (Wert), `percent` (Prozent), `both` (beides) |
@@ -220,6 +221,35 @@ extras:
 - Die Kartenbreite kommt vom Dashboard (Spalten im Sections-Dashboard), die Höhe der Behälterfläche von `height`.
 
 Im visuellen Editor stehen die Felder direkt unter **Behälterform**. Die Vorschau im Editor zeigt das Ergebnis sofort.
+
+### Liegender Tank mit Klöpperboden (`horizontal_dished`)
+
+Viele Erd- und Gartentanks (Heizöl, Regenwasser, Flüssiggas) sind liegende Zylinder mit gewölbten Klöpperböden. Mit `by_volume: true` rechnet die Karte das Volumen (dein Sensorwert zwischen `min` und `max`) in die passende Füllhöhe dieser Form um.
+
+```yaml
+type: custom:wave-tank-card
+entity: sensor.heizoel_liter
+name: Erdtank
+shape: horizontal_dished
+min: 0
+max: 17970              # Tankvolumen in L
+unit: L
+by_volume: true
+tank_diameter: 2500     # mm, jede Einheit geht, es zählt nur das Verhältnis
+tank_length: 4000       # Gesamtlänge inkl. beider Böden, gleiche Einheit
+```
+
+Im visuellen Editor erscheinen die Felder für Durchmesser und Länge nur, wenn diese Form gewählt ist.
+
+Auch Flüssiggastanks im Garten (z. B. 2,7 t / ca. 6.400 l, typisch etwa Ø 1250 × 5400 mm, bitte Datenblatt prüfen) passen zu dieser Form, siehe [`examples/gas-tank.yaml`](examples/gas-tank.yaml). Sie werden nur bis ca. 85 % befüllt: mit `max: 100` siehst du den echten Anteil am Tank, mit `max: 85` wirkt eine volle Befüllung voll. Bei Ø 1250 × 5400 mm stehen 85 % Volumen bei 79 % der Höhe.
+
+So wird gerechnet:
+
+- Böden nach DIN 28011 (Klöpperboden): Wölbradius = D, Krempenradius = 0,1 D, Bodenhöhe ≈ 0,194 D. Die Wandstärke wird vernachlässigt (innen = außen).
+- `tank_length` ist die Gesamtlänge inkl. beider Böden; der gerade Zylinderteil ist `L − 2 × 0,194 D`.
+- Volumen bei einer Füllhöhe = gerader Teil (Kreisabschnitt × Länge) + 2 × Bodenanteil. Der Bodenanteil wird numerisch entlang der Achse integriert (Kreisabschnitt jeder Bodenscheibe), die Kurve dann per Bisektion umgekehrt.
+- Kontrollen: voller Tank = 100 %, halbe Höhe = 50 % (Symmetrie), leer = 0 %. Ein Boden fasst 0,0990 D³ (Literatur ≈ 0,1 D³). Beispiel 2500 × 4000 mm: Bodenhöhe 484 mm, gerader Teil 3031 mm, gesamt 17,97 m³; bei 10 % Höhe sind 4,8 % des Volumens drin (reiner Zylinder: 5,2 %), bei 25 % Höhe 18,9 %, 20 % Volumen stehen bei 26 % der Höhe.
+- Echte Tanks weichen je nach Hersteller etwas ab (andere Bodenformen wie Korbbogen- oder Halbkugelböden, Wandstärke, Sensorposition). Die Anzeige ist deshalb eine gute Näherung, keine geeichte Peiltabelle. Die Zeichnung ist schematisch und ändert sich nicht mit L/D.
 
 ### Theme-Anpassung
 

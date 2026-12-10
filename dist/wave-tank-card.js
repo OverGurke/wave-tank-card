@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.4.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -12,6 +12,78 @@ const EDITOR_TAG = "wave-tank-card-editor";
  * outline: drawn glass outline, clip: inner area where liquid lives,
  * top/bottom: y range that maps to 0 % .. 100 %.
  * ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ *
+ * Horizontal tank with torispherical heads ("Klöpperboden", DIN 28011).
+ * Unit system: cylinder radius R = 1 (D = 2). Crown radius = D, knuckle
+ * radius = 0.1 D, wall thickness ignored → head depth = 0.19375 D.
+ * ------------------------------------------------------------------ */
+const KLOEPPER = (() => {
+  const rc = 2; // crown (dish) radius = D
+  const rk = 0.2; // knuckle radius = 0.1 D
+  const a = 1 - rk; // distance axis → knuckle centre
+  const c = Math.sqrt((rc - rk) ** 2 - a * a); // crown centre → tangent plane (axial)
+  const h = rc - c; // head depth
+  const zt = (rk * c) / (rc - rk); // knuckle/crown transition (axial)
+  // Head radius at axial distance z (0 = tangent line, h = apex).
+  const rho = (z) => (z <= zt ? a + Math.sqrt(Math.max(0, rk * rk - z * z)) : Math.sqrt(Math.max(0, rc * rc - (z + c) ** 2)));
+  return { rc, rk, a, c, h, zt, rho };
+})();
+
+/** Area of a circle (radius r, centre 0) below the horizontal line y = u. */
+const segArea = (r, u) => {
+  if (u <= -r) return 0;
+  if (u >= r) return Math.PI * r * r;
+  return r * r * Math.acos(-u / r) + u * Math.sqrt(r * r - u * u);
+};
+
+/** Liquid volume of ONE head at level u (-1..1, 0 = axis): integrate segment areas along the axis (Simpson). */
+function headVolume(u, n = 48) {
+  const K = KLOEPPER;
+  const simpson = (z0, z1) => {
+    const dz = (z1 - z0) / n;
+    let sum = segArea(K.rho(z0), u) + segArea(K.rho(z1), u);
+    for (let i = 1; i < n; i++) sum += (i % 2 ? 4 : 2) * segArea(K.rho(z0 + i * dz), u);
+    return (sum * dz) / 3;
+  };
+  return simpson(0, K.zt) + simpson(K.zt, K.h);
+}
+
+/** Fill height (0..1) → volume fraction (0..1) for the dished horizontal tank; L/D from tank_length / tank_diameter. */
+function dishedVolumeFn(cfg) {
+  const d = num(cfg && cfg.tank_diameter, 0);
+  const l = num(cfg && cfg.tank_length, 0);
+  const ratio = d > 0 && l > 0 ? l / d : 2.5; // typical L/D when no dimensions are given
+  const lc = Math.max(0, ratio * 2 - 2 * KLOEPPER.h); // straight cylinder part (R = 1 units)
+  const total = lc * Math.PI + 2 * headVolume(1);
+  return (x) => {
+    const u = 2 * x - 1;
+    return (lc * segArea(1, u) + 2 * headVolume(u)) / total;
+  };
+}
+
+/** SVG outline of the dished tank (side view), inset by `off` units for the inner clip. */
+function dishedPath(off) {
+  const K = KLOEPPER;
+  const s = 80; // px per unit radius: drawing spans y 10..170, x 10..290
+  const cy = 90;
+  const xl = 10 + K.h * s; // left tangent line
+  const xr = 290 - K.h * s; // right tangent line
+  const rk = K.rk * s - off;
+  const rc = K.rc * s - off;
+  const cos = K.c / (K.rc - K.rk);
+  const sin = K.a / (K.rc - K.rk);
+  const yk = cy - K.a * s; // knuckle centre y (top)
+  const ty = (yk - rk * sin).toFixed(2); // transition point y (top)
+  const by = (2 * cy - (yk - rk * sin)).toFixed(2); // transition point y (bottom)
+  const dx = rk * cos;
+  const f = (v) => v.toFixed(2);
+  return (
+    `M${f(xl)},${f(10 + off)} H${f(xr)} A${f(rk)},${f(rk)} 0 0 1 ${f(xr + dx)},${ty} A${f(rc)},${f(rc)} 0 0 1 ${f(xr + dx)},${by}` +
+    ` A${f(rk)},${f(rk)} 0 0 1 ${f(xr)},${f(170 - off)} H${f(xl)} A${f(rk)},${f(rk)} 0 0 1 ${f(xl - dx)},${by}` +
+    ` A${f(rc)},${f(rc)} 0 0 1 ${f(xl - dx)},${ty} A${f(rk)},${f(rk)} 0 0 1 ${f(xl)},${f(10 + off)} Z`
+  );
+}
+
 const SHAPES = {
   tank: {
     w: 200,
@@ -48,6 +120,19 @@ const SHAPES = {
     bottom: 164,
     gloss: (w, h) => `<rect x="0" y="${h * 0.16}" width="${w}" height="${h * 0.06}" rx="${h * 0.03}"/>`,
     volume: (v) => solve(v, (x) => { const th = 2 * Math.acos(1 - 2 * x); return (th - Math.sin(th)) / (2 * Math.PI); }),
+  },
+  horizontal_dished: {
+    w: 300,
+    h: 196,
+    outline: `<path d="${dishedPath(0)}"/><path d="M41,10 V170 M259,10 V170" stroke-width="1.5" opacity="0.6"/><path d="M70,172 L62,192 H104 L96,172 Z M204,172 L196,192 H238 L230,172 Z"/>`,
+    clip: `<path d="${dishedPath(6)}"/>`,
+    top: 16,
+    bottom: 164,
+    gloss: (w, h) => `<rect x="0" y="${h * 0.16}" width="${w}" height="${h * 0.06}" rx="${h * 0.03}"/>`,
+    volume: (v, c) => {
+      const f = dishedVolumeFn(c);
+      return solve(v, f);
+    },
   },
   bottle: {
     w: 200,
@@ -166,6 +251,9 @@ const I18N = {
     round: "Round",
     bottle: "Bottle",
     horizontal: "Horizontal cylinder",
+    horizontal_dished: "Horizontal tank with dished ends",
+    tank_diameter: "Tank diameter (for fill by volume)",
+    tank_length: "Tank length incl. heads (same unit)",
     by_volume: "Fill by volume (round / horizontal)",
     value: "Value",
     percent: "Percent",
@@ -234,6 +322,9 @@ const I18N = {
     round: "Rund",
     bottle: "Flasche",
     horizontal: "Liegender Zylinder",
+    horizontal_dished: "Liegender Tank mit Klöpperboden",
+    tank_diameter: "Behälter-Durchmesser (für Füllen nach Volumen)",
+    tank_length: "Behälter-Länge inkl. Böden (gleiche Einheit)",
     by_volume: "Nach Volumen füllen (rund / liegend)",
     value: "Wert",
     percent: "Prozent",
@@ -889,7 +980,7 @@ class WaveTankCard extends HTMLElement {
     // Extend the range by the wave amplitude so 0 % is fully empty and 100 % fully full.
     const lo = s.bottom + A + 2;
     const hi = s.top - A - 2;
-    if (this._config.by_volume && s.volume && pct > 0 && pct < 1) pct = s.volume(pct);
+    if (this._config.by_volume && s.volume && pct > 0 && pct < 1) pct = s.volume(pct, this._config);
     const y = lo - pct * (lo - hi);
     this._rise = Math.max(0, s.bottom - y);
     const el = this._els.level;
@@ -1124,6 +1215,18 @@ class WaveTankCardEditor extends HTMLElement {
           },
         },
       },
+      ...(this._config.shape === "horizontal_dished"
+        ? [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                { name: "tank_diameter", selector: { number: { mode: "box", min: 0, step: "any" } } },
+                { name: "tank_length", selector: { number: { mode: "box", min: 0, step: "any" } } },
+              ],
+            },
+          ]
+        : []),
       {
         type: "grid",
         name: "",

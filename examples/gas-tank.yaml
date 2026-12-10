@@ -1,0 +1,19 @@
+# LPG tank in the garden (e.g. 2.7 t / ~6,400 L, Ø 1250 mm x 5400 mm) / Flüssiggastank im Garten
+# Gauge in % of the tank volume. LPG tanks are filled to ~85 % only:
+# max: 85 makes 85 % look "full"; keep max: 100 to see the real share of the tank.
+type: custom:wave-tank-card
+entity: sensor.gas_tank_level
+name: Gastank
+shape: horizontal_dished
+min: 0
+max: 100
+unit: "%"
+by_volume: true
+tank_diameter: 1250
+tank_length: 5400
+color: "#90a4ae"
+thresholds:
+  - value: 0
+    color: "#e53935"
+  - value: 20
+    color: "#90a4ae"

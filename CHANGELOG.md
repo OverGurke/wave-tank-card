@@ -2,6 +2,15 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.4.0
+
+- New shape `horizontal_dished`: horizontal tank with dished (torispherical, DIN 28011 "Klöpperboden") ends, as used for many underground oil, rainwater and LPG tanks. Same legs, gloss, wave styles and bubbles as `horizontal`.
+- With `by_volume: true` the fill height follows the real volume of this geometry (straight cylinder part plus both heads, heads integrated numerically).
+- New options `tank_diameter` and `tank_length` (overall length incl. heads, same unit, only the ratio matters). Without them L/D = 2.5 is assumed.
+- Visual editor: the diameter and length fields appear only when this shape is selected.
+- Examples `examples/dished.yaml` (underground tank 2500 × 4000 mm) and `examples/gas-tank.yaml` (LPG tank).
+- Existing shapes and configurations are unchanged.
+
 ## 0.3.0
 
 - Free container size: `tank_width` / `tank_height` in px or % (the other side follows the shape's proportions; `tank_stretch: true` ignores them).
