@@ -7,4 +7,5 @@ snow:
   count: 40            # 1-150, default 30
   speed: 1             # 0.2-5
   size: 1              # 0.3-4
+  pile: true           # snow cap on top of the container / Schneehaube oben auf dem Behälter
   color: "#ffffff"     # on light themes e.g. "#9ec5ff"

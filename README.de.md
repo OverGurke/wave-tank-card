@@ -395,9 +395,10 @@ snow:
   speed: 1       # Fallgeschwindigkeit (0.2-5, Standard 1)
   size: 1        # Flockengröße als Faktor (0.3-4, Standard 1)
   color: "#ffffff"
+  pile: true     # Schneehaube, die oben auf dem Behälter langsam wächst (Standard true)
 ```
 
-Zarte Schneeflocken rieseln über die ganze Karte, eine kleine Winter-Deko. Reines CSS, keine zusätzliche Last, bei „Bewegung reduzieren“ im System ausgeblendet. Standardmäßig aus. Bei hellem Karten-Design eine bläuliche `color` (z. B. `"#9ec5ff"`) nehmen, damit die Flocken sichtbar bleiben.
+Zarte Schneeflocken rieseln über die ganze Karte, eine kleine Winter-Deko. Reines CSS, keine zusätzliche Last, bei „Bewegung reduzieren“ im System ausgeblendet. Standardmäßig aus. Bei hellem Karten-Design eine bläuliche `color` (z. B. `"#9ec5ff"`) nehmen, damit die Flocken sichtbar bleiben. Mit `pile` (Standard an) häuft sich oben auf dem Behälter langsam eine kleine Schneehaube an; sie wächst nach dem Laden der Karte über etwa 2½ Minuten. `pile: false` schaltet sie aus.
 
 ### Visueller Editor
 

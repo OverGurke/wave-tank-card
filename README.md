@@ -392,9 +392,10 @@ snow:
   speed: 1       # fall speed (0.2-5, default 1)
   size: 1        # flake size factor (0.3-4, default 1)
   color: "#ffffff"
+  pile: true     # snow cap that slowly grows on top of the container (default true)
 ```
 
-Light snowflakes drift over the whole card, a small winter decoration. Pure CSS, no extra load, hidden when the system asks for reduced motion. Off by default. On a light card theme use a bluish `color` (e.g. `"#9ec5ff"`) so the flakes stay visible.
+Light snowflakes drift over the whole card, a small winter decoration. Pure CSS, no extra load, hidden when the system asks for reduced motion. Off by default. On a light card theme use a bluish `color` (e.g. `"#9ec5ff"`) so the flakes stay visible. With `pile` (default on) a small snow cap slowly builds up on top of the container, growing over about 2½ minutes after the card is loaded; `pile: false` turns it off.
 
 ### Visual editor
 

@@ -2,6 +2,10 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.7.1
+
+- `snow.pile` (default on): a small snow cap slowly builds up on top of the container (all shapes), growing over about 2½ minutes after the card loads; `pile: false` turns it off. Editor: new switch "Snow cap on the container". / Neu: Schneehaube, die sich oben auf dem Behälter langsam anhäuft; `pile: false` schaltet sie aus.
+
 ## 0.7.0
 
 - New `snow`: light snowflakes drift over the card, a winter decoration (`snow: true` or `{count, speed, size, color}`). Pure CSS, off by default, hidden with "reduce motion". Visual editor: new "Snow" switch with sliders for amount, speed and size. / Neu `snow`: zarte Schneeflocken rieseln über die Karte (Winter-Deko), standardmäßig aus; im Editor ein Schalter „Schnee“.

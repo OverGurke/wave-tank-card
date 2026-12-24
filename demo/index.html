@@ -78,7 +78,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.7.0";
+const CARD_VERSION = "0.7.1";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -166,6 +166,7 @@ const SHAPES = {
     outline: `<rect x="6" y="6" width="188" height="288" rx="22" ry="22"/>`,
     clip: `<rect x="13" y="13" width="174" height="274" rx="16" ry="16"/>`,
     clipD: "M29,13 H171 A16,16 0 0 1 187,29 V271 A16,16 0 0 1 171,287 H29 A16,16 0 0 1 13,271 V29 A16,16 0 0 1 29,13 Z",
+    pile: [100, 6, 70],
     top: 13,
     bottom: 287,
   },
@@ -174,6 +175,7 @@ const SHAPES = {
     h: 300,
     outline: `<path d="M10,34 V266 A90,22 0 0 0 190,266 V34"/><ellipse cx="100" cy="34" rx="90" ry="22"/>`,
     clip: `<path d="M16,34 A84,17 0 0 1 184,34 V266 A84,17 0 0 1 16,266 Z"/>`,
+    pile: [100, 12, 70],
     top: 17,
     bottom: 283,
   },
@@ -183,6 +185,7 @@ const SHAPES = {
     outline: `<circle cx="100" cy="100" r="94"/>`,
     clip: `<circle cx="100" cy="100" r="87"/>`,
     clipD: "M13,100 A87,87 0 1 1 187,100 A87,87 0 1 1 13,100 Z",
+    pile: [100, 6, 50],
     top: 13,
     bottom: 187,
     bubbleX: [0.32, 0.68],
@@ -193,6 +196,7 @@ const SHAPES = {
     h: 196,
     outline: `<path d="M44,10 H256 A34,80 0 0 1 256,170 H44 A34,80 0 0 1 44,10 Z"/><ellipse cx="256" cy="90" rx="34" ry="80"/><path d="M70,172 L62,192 H104 L96,172 Z M204,172 L196,192 H238 L230,172 Z"/>`,
     clip: `<path d="M44,16 H256 A28,74 0 0 1 256,164 H44 A28,74 0 0 1 44,16 Z"/>`,
+    pile: [150, 10, 90],
     top: 16,
     bottom: 164,
     gloss: (w, h) => `<rect x="0" y="${h * 0.16}" width="${w}" height="${h * 0.06}" rx="${h * 0.03}"/>`,
@@ -203,6 +207,7 @@ const SHAPES = {
     h: 196,
     outline: `<path d="${dishedPath(0)}"/><path d="M41,10 V170 M259,10 V170" stroke-width="1.5" opacity="0.6"/><path d="M70,172 L62,192 H104 L96,172 Z M204,172 L196,192 H238 L230,172 Z"/>`,
     clip: `<path d="${dishedPath(6)}"/>`,
+    pile: [150, 10, 90],
     top: 16,
     bottom: 164,
     gloss: (w, h) => `<rect x="0" y="${h * 0.16}" width="${w}" height="${h * 0.06}" rx="${h * 0.03}"/>`,
@@ -410,6 +415,7 @@ const I18N = {
     snow_speed: "Speed",
     snow_size: "Flake size",
     snow_color: "Flake color",
+    snow_pile: "Snow cap on the container",
     advanced: "Advanced",
     markers_hint: "Draw lines at fixed values or at a second sensor, e.g. a minimum level or a setpoint.",
     add_marker: "Add marker",
@@ -552,6 +558,7 @@ const I18N = {
     snow_speed: "Geschwindigkeit",
     snow_size: "Flockengröße",
     snow_color: "Flockenfarbe",
+    snow_pile: "Schneehaube auf dem Behälter",
     advanced: "Erweitert",
     markers_hint: "Linien bei festen Werten oder bei einem zweiten Sensor zeichnen, z. B. Mindestfüllstand oder Sollwert.",
     add_marker: "Markierung hinzufügen",
@@ -871,6 +878,7 @@ class WaveTankCard extends HTMLElement {
           speed: Math.max(0.2, Math.min(5, num(sn.speed, 1))),
           size: Math.max(0.3, Math.min(4, num(sn.size, 1))),
           color: typeof sn.color === "string" && sn.color ? sn.color : "#ffffff",
+          pile: sn.pile !== false && sn.pile !== "false",
         }
       : null;
     this._trendState = null;
@@ -967,6 +975,19 @@ class WaveTankCard extends HTMLElement {
       out += `<i style="--x:${(rnd() * 100).toFixed(1)}%;--s:${size.toFixed(1)}px;--d:${dur.toFixed(1)}s;--w:${delay.toFixed(1)}s;--o:${(0.5 + rnd() * 0.5).toFixed(2)};--sw:${(4 + rnd() * 10).toFixed(1)}px"></i>`;
     }
     return out + "</div>";
+  }
+
+  /** A snow cap that slowly grows on top of the container (drawn above the rim, outside the viewBox). */
+  _pileSvg(s, sn) {
+    const [cx, y, mw] = s.pile || [s.w / 2, 6, s.w * 0.35];
+    const mh = Math.round(s.h * 0.075);
+    const by = y + 2;
+    const k = (n) => n.toFixed(1);
+    const bumps = [[-0.55, 0.62, 0.3], [-0.2, 0.9, 0.34], [0.25, 0.8, 0.3], [0.6, 0.5, 0.26]]
+      .map(([dx, hy, r]) => `<circle cx="${k(cx + dx * mw)}" cy="${k(by - mh * hy * 0.75)}" r="${k(mh * r)}"/>`)
+      .join("");
+    return `<g class="pile" fill="${escapeHtml(sn.color)}" stroke="rgba(140,170,210,0.8)" stroke-width="0.8">` +
+      `<path d="M${k(cx - mw)},${by} C${k(cx - mw * 0.55)},${k(by - mh * 1.3)} ${k(cx + mw * 0.55)},${k(by - mh * 1.3)} ${k(cx + mw)},${by} Z"/>${bumps}</g>`;
   }
 
   _build() {
@@ -1209,7 +1230,9 @@ class WaveTankCard extends HTMLElement {
           92% { opacity: var(--o); }
           100% { transform: translate(calc(var(--sw) * 0.5), calc(100cqh + 12px)); opacity: 0; }
         }
-        @media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+        .pile { transform-box: fill-box; transform-origin: 50% 100%; animation: wtc-pile ${(150 / (c._snow ? c._snow.speed : 1)).toFixed(0)}s ease-out forwards; pointer-events: none; }
+        @keyframes wtc-pile { from { transform: scale(0.35, 0.08); } to { transform: scale(1, 1); } }
+        @media (prefers-reduced-motion: reduce) { .snow { display: none; } .pile { animation: none; } }
         .alert-icon { display: none; position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; color: var(--wtc-alert); pointer-events: none; z-index: 2; }
         .alert-icon svg { display: block; width: 100%; height: 100%; fill: currentColor; }
         ha-card.alert .alert-icon { display: block; animation: wtc-alert 1.8s ease-in-out infinite; }
@@ -1243,6 +1266,7 @@ class WaveTankCard extends HTMLElement {
               ${s.gloss ? s.gloss(s.w, s.h) : `<rect x="${s.w * 0.14}" y="0" width="${s.w * 0.08}" height="${s.h}" rx="${s.w * 0.04}"/>`}
             </g>
             ${fx ? fx.top : ""}
+            ${c._snow && c._snow.pile ? this._pileSvg(s, c._snow) : ""}
           </svg>
           ${valueIn || extrasIn ? `<div class="label">${valueIn ? `<div class="value"></div><div class="sub"></div>` : ""}${extrasIn ? extras : ""}</div>` : ""}
           </div>
@@ -1905,6 +1929,7 @@ const NESTED = {
   snow_speed: ["snow", "speed", 1],
   snow_size: ["snow", "size", 1],
   snow_color: ["snow", "color", "#ffffff"],
+  snow_pile: ["snow", "pile", true],
 };
 
 const TREND_PERIODS = { "1h": "h1", "6h": "h6", "24h": "h24", "7d": "d7" };
@@ -2100,6 +2125,7 @@ class WaveTankCardEditor extends HTMLElement {
       snow_speed: sn.speed ?? 1,
       snow_size: sn.size ?? 1,
       snow_color: sn.color || "#ffffff",
+      snow_pile: sn.pile !== false,
     });
     return f;
   }
@@ -2240,6 +2266,7 @@ class WaveTankCardEditor extends HTMLElement {
           { name: "snow_speed", selector: { number: { min: 0.3, max: 3, step: 0.1, mode: "slider" } } },
           { name: "snow_size", selector: { number: { min: 0.5, max: 3, step: 0.1, mode: "slider" } } },
           { name: "snow_color", selector: { text: {} } },
+          { name: "snow_pile", selector: { boolean: {} } },
         ],
       },
     ];
