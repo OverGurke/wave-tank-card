@@ -2,6 +2,10 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.7.2
+
+- Snow cap (`snow.pile`): the width now matches the opening of each container (it no longer overhangs the neck of the bottle), the height is limited to about 10 % of the container, the edge is slightly wavy and on the round container the base follows the curve. / Schneehaube: Breite passt zur Öffnung des Behälters (steht bei der Flasche nicht mehr über), Höhe auf ca. 10 % begrenzt, Rand leicht wellig, beim runden Behälter folgt die Unterkante der Rundung.
+
 ## 0.7.1
 
 - `snow.pile` (default on): a small snow cap slowly builds up on top of the container (all shapes), growing over about 2½ minutes after the card loads; `pile: false` turns it off. Editor: new switch "Snow cap on the container". / Neu: Schneehaube, die sich oben auf dem Behälter langsam anhäuft; `pile: false` schaltet sie aus.

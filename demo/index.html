@@ -78,7 +78,7 @@ customElements.define("ha-icon", class extends HTMLElement {
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.7.1";
+const CARD_VERSION = "0.7.2";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -185,7 +185,7 @@ const SHAPES = {
     outline: `<circle cx="100" cy="100" r="94"/>`,
     clip: `<circle cx="100" cy="100" r="87"/>`,
     clipD: "M13,100 A87,87 0 1 1 187,100 A87,87 0 1 1 13,100 Z",
-    pile: [100, 6, 50],
+    pile: [100, 6, 34, (dx) => 94 - Math.sqrt(94 * 94 - dx * dx)],
     top: 13,
     bottom: 187,
     bubbleX: [0.32, 0.68],
@@ -221,6 +221,7 @@ const SHAPES = {
     h: 300,
     outline: `<path d="M74,6 H126 V44 Q126,60 142,70 Q186,96 186,140 V268 Q186,294 160,294 H40 Q14,294 14,268 V140 Q14,96 58,70 Q74,60 74,44 Z"/>`,
     clip: `<path d="M81,13 H119 V44 Q119,64 138,76 Q179,100 179,140 V268 Q179,287 160,287 H40 Q21,287 21,268 V140 Q21,100 62,76 Q81,64 81,44 Z"/>`,
+    pile: [100, 6, 30],
     top: 13,
     bottom: 287,
     bubbleX: [0.42, 0.58],
@@ -979,15 +980,24 @@ class WaveTankCard extends HTMLElement {
 
   /** A snow cap that slowly grows on top of the container (drawn above the rim, outside the viewBox). */
   _pileSvg(s, sn) {
-    const [cx, y, mw] = s.pile || [s.w / 2, 6, s.w * 0.35];
-    const mh = Math.round(s.h * 0.075);
+    const [cx, y, mw, curve] = s.pile || [s.w / 2, 6, s.w * 0.35];
+    const bo = (dx) => (curve ? curve(dx) : 0); // the base follows a curved rim (round container)
+    const mh = Math.min(Math.round(s.h * 0.1), mw * 0.55); // at most ~10 % of the container height
     const by = y + 2;
     const k = (n) => n.toFixed(1);
-    const bumps = [[-0.55, 0.62, 0.3], [-0.2, 0.9, 0.34], [0.25, 0.8, 0.3], [0.6, 0.5, 0.26]]
-      .map(([dx, hy, r]) => `<circle cx="${k(cx + dx * mw)}" cy="${k(by - mh * hy * 0.75)}" r="${k(mh * r)}"/>`)
-      .join("");
-    return `<g class="pile" fill="${escapeHtml(sn.color)}" stroke="rgba(140,170,210,0.8)" stroke-width="0.8">` +
-      `<path d="M${k(cx - mw)},${by} C${k(cx - mw * 0.55)},${k(by - mh * 1.3)} ${k(cx + mw * 0.55)},${k(by - mh * 1.3)} ${k(cx + mw)},${by} Z"/>${bumps}</g>`;
+    const N = 36;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const dx = -mw + 2 * mw * u;
+      const prof = Math.pow(Math.sin(Math.PI * u), 0.75) * (1 + 0.1 * Math.sin(u * Math.PI * 6 + 0.8) * Math.sin(Math.PI * u));
+      pts.push([cx + dx, by + bo(dx), by + bo(dx) - mh * prof]);
+    }
+    let d = `M${k(pts[0][0])},${k(pts[0][1])}`;
+    for (const [x, , yt] of pts.slice(1)) d += ` L${k(x)},${k(yt)}`;
+    for (const [x, yb] of pts.slice().reverse().slice(1)) d += ` L${k(x)},${k(yb)}`;
+    d += " Z";
+    return `<g class="pile" fill="${escapeHtml(sn.color)}" stroke="rgba(140,170,210,0.8)" stroke-width="0.8" stroke-linejoin="round"><path d="${d}"/></g>`;
   }
 
   _build() {
