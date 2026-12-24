@@ -130,6 +130,7 @@ entity: sensor.water_tank_level
 | `alert` | object | – | Pulsing border below / above a limit, see [Alert](#alert) |
 | `scale` | `true` or object | – | Tick marks and numbers, see [Scale](#scale) |
 | `trend` | string or object | – | Change over a period, see [Trend](#trend) |
+| `snow` | `true` or object | – | Falling snowflakes, see [Snow](#snow) |
 | `tap_action` | string | more-info | Set to `none` to disable the more-info dialog on tap |
 
 ### Color thresholds
@@ -380,6 +381,20 @@ trend:
 ```
 
 Shows e.g. `▲ +3 L · 24 h` below the container: the current value minus the value at the start of the period, taken from the Home Assistant history (recorder). The history is requested lazily when the card is visible, cached and refreshed every few minutes. If the sensor has no history for the period (or the recorder excludes it), nothing is shown.
+
+### Snow
+
+```yaml
+snow: true
+# or
+snow:
+  count: 40      # number of flakes (1-150, default 30)
+  speed: 1       # fall speed (0.2-5, default 1)
+  size: 1        # flake size factor (0.3-4, default 1)
+  color: "#ffffff"
+```
+
+Light snowflakes drift over the whole card, a small winter decoration. Pure CSS, no extra load, hidden when the system asks for reduced motion. Off by default. On a light card theme use a bluish `color` (e.g. `"#9ec5ff"`) so the flakes stay visible.
 
 ### Visual editor
 

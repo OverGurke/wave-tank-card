@@ -2,6 +2,11 @@
 
 Versions count in small steps / Versionen zählen in kleinen Schritten: 0.1.0 → 0.1.1 → 0.1.2 …
 
+## 0.7.0
+
+- New `snow`: light snowflakes drift over the card, a winter decoration (`snow: true` or `{count, speed, size, color}`). Pure CSS, off by default, hidden with "reduce motion". Visual editor: new "Snow" switch with sliders for amount, speed and size. / Neu `snow`: zarte Schneeflocken rieseln über die Karte (Winter-Deko), standardmäßig aus; im Editor ein Schalter „Schnee“.
+- Without `snow` nothing changes.
+
 ## 0.6.4
 
 - Visual editor: fixes the grey / cut-off card editor dialog in Home Assistant. The invisible checkboxes behind the feature switches were positioned absolutely without a positioned parent, so they escaped the editor's scroll area and made the whole dialog scrollable far beyond its content (the more switches were on, the longer). They are now confined to their switch, and the editor itself is a positioned block.

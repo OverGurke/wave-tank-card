@@ -125,6 +125,7 @@ entity: sensor.wassertank_fuellstand
 | `alert` | Objekt | – | Pulsierender Rand unter / über einer Grenze, siehe [Alarm](#alarm) |
 | `scale` | `true` oder Objekt | – | Teilstriche und Zahlen, siehe [Skala](#skala) |
 | `trend` | Text oder Objekt | – | Änderung über einen Zeitraum, siehe [Trend](#trend) |
+| `snow` | `true` oder Objekt | – | Rieselnde Schneeflocken, siehe [Schnee](#schnee) |
 | `tap_action` | Text | Mehr-Infos | `none` schaltet den Mehr-Infos-Dialog beim Antippen ab |
 
 ### Farbschwellen
@@ -383,6 +384,20 @@ trend:
 ```
 
 Zeigt z. B. `▲ +3 l · 24 h` unter dem Behälter: aktueller Wert minus Wert am Anfang des Zeitraums, aus dem Verlauf (Recorder) von Home Assistant. Der Verlauf wird erst abgefragt, wenn die Karte sichtbar ist, zwischengespeichert und alle paar Minuten aufgefrischt. Hat der Sensor für den Zeitraum keinen Verlauf (oder schließt der Recorder ihn aus), wird nichts angezeigt.
+
+### Schnee
+
+```yaml
+snow: true
+# oder
+snow:
+  count: 40      # Anzahl Flocken (1-150, Standard 30)
+  speed: 1       # Fallgeschwindigkeit (0.2-5, Standard 1)
+  size: 1        # Flockengröße als Faktor (0.3-4, Standard 1)
+  color: "#ffffff"
+```
+
+Zarte Schneeflocken rieseln über die ganze Karte, eine kleine Winter-Deko. Reines CSS, keine zusätzliche Last, bei „Bewegung reduzieren“ im System ausgeblendet. Standardmäßig aus. Bei hellem Karten-Design eine bläuliche `color` (z. B. `"#9ec5ff"`) nehmen, damit die Flocken sichtbar bleiben.
 
 ### Visueller Editor
 

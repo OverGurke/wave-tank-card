@@ -3,7 +3,7 @@
  * Animated liquid level card with waves / Animierte Füllstandsanzeige mit Wellen
  * License: MIT
  */
-const CARD_VERSION = "0.6.4";
+const CARD_VERSION = "0.7.0";
 const CARD_TAG = "wave-tank-card";
 const EDITOR_TAG = "wave-tank-card-editor";
 
@@ -329,6 +329,12 @@ const I18N = {
     f_alert: "Alert",
     f_scale: "Scale",
     f_trend: "Trend",
+    f_snow: "Snow (winter effect)",
+    snow_hint: "Light snowflakes drift over the card. Pure decoration, off by default.",
+    snow_count: "Number of flakes",
+    snow_speed: "Speed",
+    snow_size: "Flake size",
+    snow_color: "Flake color",
     advanced: "Advanced",
     markers_hint: "Draw lines at fixed values or at a second sensor, e.g. a minimum level or a setpoint.",
     add_marker: "Add marker",
@@ -465,6 +471,12 @@ const I18N = {
     f_alert: "Alarm",
     f_scale: "Skala",
     f_trend: "Trend",
+    f_snow: "Schnee (Winter-Effekt)",
+    snow_hint: "Zarte Schneeflocken rieseln über die Karte. Reine Dekoration, standardmäßig aus.",
+    snow_count: "Anzahl Flocken",
+    snow_speed: "Geschwindigkeit",
+    snow_size: "Flockengröße",
+    snow_color: "Flockenfarbe",
     advanced: "Erweitert",
     markers_hint: "Linien bei festen Werten oder bei einem zweiten Sensor zeichnen, z. B. Mindestfüllstand oder Sollwert.",
     add_marker: "Markierung hinzufügen",
@@ -777,6 +789,15 @@ class WaveTankCard extends HTMLElement {
       const unit = u === "d" ? "d" : u === "h" ? "h" : "m";
       cfg._trend = { n, unit, ms: n * (unit === "d" ? 864e5 : unit === "h" ? 36e5 : 6e4), percent: tr.unit === "percent" };
     } else cfg._trend = null;
+    const sn = cfg.snow === true ? {} : cfg.snow && typeof cfg.snow === "object" ? cfg.snow : null;
+    cfg._snow = sn
+      ? {
+          count: Math.max(1, Math.min(150, Math.round(num(sn.count, 30)))),
+          speed: Math.max(0.2, Math.min(5, num(sn.speed, 1))),
+          size: Math.max(0.3, Math.min(4, num(sn.size, 1))),
+          color: typeof sn.color === "string" && sn.color ? sn.color : "#ffffff",
+        }
+      : null;
     this._trendState = null;
     this._limKey = "";
     cfg._tw = parseSize(cfg.tank_width);
@@ -857,6 +878,20 @@ class WaveTankCard extends HTMLElement {
     }
     this._visible = undefined;
     this._syncLoop();
+  }
+
+  /** Falling snowflakes over the whole card (pure CSS, deterministic positions). */
+  _snowHtml(sn) {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    let out = `<div class="snow" style="--wtc-snow:${escapeHtml(sn.color)}">`;
+    for (let i = 0; i < sn.count; i++) {
+      const size = (2 + rnd() * 3.5) * sn.size;
+      const dur = (6 + rnd() * 7) / sn.speed;
+      const delay = -rnd() * dur;
+      out += `<i style="--x:${(rnd() * 100).toFixed(1)}%;--s:${size.toFixed(1)}px;--d:${dur.toFixed(1)}s;--w:${delay.toFixed(1)}s;--o:${(0.5 + rnd() * 0.5).toFixed(2)};--sw:${(4 + rnd() * 10).toFixed(1)}px"></i>`;
+    }
+    return out + "</div>";
   }
 
   _build() {
@@ -1087,6 +1122,19 @@ class WaveTankCard extends HTMLElement {
         .trend { text-align: center; font-size: 0.85em; color: var(--secondary-text-color); margin-top: 6px; white-space: nowrap; }
         .trend:empty { display: none; }
         .trend b { color: var(--primary-text-color); font-weight: 600; }
+        .snow { position: absolute; inset: 0; overflow: hidden; container-type: size; border-radius: inherit; pointer-events: none; z-index: 1; }
+        .snow i { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+          background: var(--wtc-snow, #fff); opacity: 0; box-shadow: 0 0 calc(var(--s) * 0.5) rgba(140,170,210,0.75);
+          animation: wtc-snow var(--d) linear var(--w) infinite; }
+        @keyframes wtc-snow {
+          0% { transform: translate(0, 0); opacity: 0; }
+          8% { opacity: var(--o); }
+          30% { transform: translate(var(--sw), 30cqh); }
+          60% { transform: translate(calc(var(--sw) * -1), 60cqh); }
+          92% { opacity: var(--o); }
+          100% { transform: translate(calc(var(--sw) * 0.5), calc(100cqh + 12px)); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) { .snow { display: none; } }
         .alert-icon { display: none; position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; color: var(--wtc-alert); pointer-events: none; z-index: 2; }
         .alert-icon svg { display: block; width: 100%; height: 100%; fill: currentColor; }
         ha-card.alert .alert-icon { display: block; animation: wtc-alert 1.8s ease-in-out infinite; }
@@ -1097,6 +1145,7 @@ class WaveTankCard extends HTMLElement {
         ${fx ? designCss(c, id) : ""}
       </style>
       <ha-card${fx ? ` class="d-${c.design}${c.tile ? "" : " notile"}"` : ""}>
+        ${c._snow ? this._snowHtml(c._snow) : ""}
         ${c._alert && c._alert.icon ? `<div class="alert-icon" title="${escapeHtml(t(this._hass, "alert_title"))}"><svg viewBox="0 0 24 24"><path d="M13 14H11V10H13M13 18H11V16H13M1 21H23L12 2L1 21Z"/></svg></div>` : ""}
         ${c.show_name ? `<div class="name"></div>` : ""}
         <div class="vessel ${dur ? "" : "still"} ${real ? "real" : ""} ${js ? "js" : ""} ${c._layout ? "layout" : ""} ${c.tank_stretch ? "stretch" : ""}${c._scale && c._scale.numbers ? (c._scale.side === "left" ? " sc-l" : " sc-r") : ""}">
@@ -1760,7 +1809,7 @@ class WaveTankCard extends HTMLElement {
  * trend) has a small switch and shows its settings only while the switch is on. The switch
  * only controls what the editor shows: it never deletes settings.
  * ------------------------------------------------------------------ */
-const FEATURES = ["design", "extras", "markers", "alert", "scale", "trend"];
+const FEATURES = ["design", "extras", "markers", "alert", "scale", "trend", "snow"];
 
 /** flat editor field → [config object, property, default (removed when equal)] */
 const NESTED = {
@@ -1777,6 +1826,10 @@ const NESTED = {
   scale_side: ["scale", "side", "right"],
   trend_period: ["trend", "period"],
   trend_unit: ["trend", "unit", "sensor"],
+  snow_count: ["snow", "count", 30],
+  snow_speed: ["snow", "speed", 1],
+  snow_size: ["snow", "size", 1],
+  snow_color: ["snow", "color", "#ffffff"],
 };
 
 const TREND_PERIODS = { "1h": "h1", "6h": "h6", "24h": "h24", "7d": "d7" };
@@ -1942,12 +1995,13 @@ class WaveTankCardEditor extends HTMLElement {
     const al = obj(c.alert);
     const sc = obj(c.scale);
     const tr = obj(c.trend, "period");
+    const sn = obj(c.snow);
     const free = {};
     if (c.value_position === "custom") Object.assign(free, { value_x: 50, value_y: 50 });
     if (c.extras_position === "custom") Object.assign(free, { extras_x: 50, extras_y: 100 });
     if (c.tank_align === "custom") Object.assign(free, { tank_x: 50, tank_y: 50 });
     const f = { ...DEFAULTS, design: "none", ...free, ...c };
-    for (const k of ["alert", "scale", "trend", "markers", "extras", "thresholds"]) delete f[k];
+    for (const k of ["alert", "scale", "trend", "snow", "markers", "extras", "thresholds"]) delete f[k];
     const lim = { min: c.min ?? DEFAULTS.min, max: c.max ?? DEFAULTS.max, alert_below: al.below, alert_above: al.above };
     for (const [k, v] of Object.entries(lim)) {
       const r = refOf(v);
@@ -1967,6 +2021,10 @@ class WaveTankCardEditor extends HTMLElement {
       scale_side: sc.side === "left" ? "left" : "right",
       trend_period: tr.period || "24h",
       trend_unit: tr.unit === "percent" ? "percent" : "sensor",
+      snow_count: sn.count ?? 30,
+      snow_speed: sn.speed ?? 1,
+      snow_size: sn.size ?? 1,
+      snow_color: sn.color || "#ffffff",
     });
     return f;
   }
@@ -2092,6 +2150,21 @@ class WaveTankCardEditor extends HTMLElement {
         schema: [
           { name: "trend_period", selector: this._sel(periods) },
           { name: "trend_unit", selector: this._sel([{ value: "sensor", label: L("trend_sensor") }, { value: "percent", label: L("trend_percent") }]) },
+        ],
+      },
+    ];
+  }
+
+  _snowSchema() {
+    return [
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "snow_count", selector: { number: { min: 5, max: 100, step: 5, mode: "slider" } } },
+          { name: "snow_speed", selector: { number: { min: 0.3, max: 3, step: 0.1, mode: "slider" } } },
+          { name: "snow_size", selector: { number: { min: 0.5, max: 3, step: 0.1, mode: "slider" } } },
+          { name: "snow_color", selector: { text: {} } },
         ],
       },
     ];
@@ -2285,6 +2358,7 @@ class WaveTankCardEditor extends HTMLElement {
     if (f === "scale" && (c.scale === undefined || c.scale === null)) next.scale = {};
     else if (f === "trend" && (c.trend === undefined || c.trend === null)) next.trend = { period: "24h" };
     else if (f === "alert" && (c.alert === undefined || c.alert === null)) next.alert = { below: Math.round((min + (max - min) * 0.2) * 100) / 100 };
+    else if (f === "snow" && (c.snow === undefined || c.snow === null)) next.snow = {};
     else if (f === "markers" && !(Array.isArray(c.markers) && c.markers.length)) next.markers = [{ percent: 20, style: "dashed" }];
     else return;
     this._fire(next);
@@ -2361,6 +2435,7 @@ class WaveTankCardEditor extends HTMLElement {
         ${feat("alert", `<div class="hint al-hint"></div><div id="f-alert"></div><div id="al-color"></div><div class="al-status" id="al-status"></div>`)}
         ${feat("scale", `<div class="hint sc-hint"></div><div id="f-scale"></div>`)}
         ${feat("trend", `<div class="hint tr-hint"></div><div id="f-trend"></div>`)}
+        ${feat("snow", `<div class="hint sn-hint"></div><div id="f-snow"></div>`)}
         <details class="adv"><summary class="adv-sum"></summary><div class="adv-body">
           <div class="th-title adv-t1"></div><div id="f-adv1"></div>
           <div class="th-title adv-t2"></div><div id="f-adv2"></div>
@@ -2370,7 +2445,7 @@ class WaveTankCardEditor extends HTMLElement {
       this._root = true;
       const $ = (id) => this.shadowRoot.getElementById(id);
       const mk = (id) => (this._boxes[id] = new FormBox($(id), (k) => t(this._hass, k), (ch) => this._onChange(ch)));
-      ["core", "f-design", "f-expos", "f-alert", "f-scale", "f-trend", "f-adv1", "f-adv2", "f-adv3"].forEach(mk);
+      ["core", "f-design", "f-expos", "f-alert", "f-scale", "f-trend", "f-snow", "f-adv1", "f-adv2", "f-adv3"].forEach(mk);
       const pick = $("cpick");
       const text = $("ctext");
       pick.addEventListener("input", () => {
@@ -2418,6 +2493,7 @@ class WaveTankCardEditor extends HTMLElement {
     q(".al-hint").textContent = L("alert_hint");
     q(".sc-hint").textContent = L("scale_hint");
     q(".tr-hint").textContent = L("trend_hint");
+    q(".sn-hint").textContent = L("snow_hint");
     q(".adv-sum").textContent = L("advanced");
     q(".adv-t1").textContent = L("adv_values");
     q(".adv-t2").textContent = L("adv_size");
@@ -2432,6 +2508,7 @@ class WaveTankCardEditor extends HTMLElement {
     B["f-alert"].set(this._alertSchema(), flat, this._hass);
     B["f-scale"].set(this._scaleSchema(), flat, this._hass);
     B["f-trend"].set(this._trendSchema(), flat, this._hass);
+    B["f-snow"].set(this._snowSchema(), flat, this._hass);
     B["f-adv1"].set(this._advValuesSchema(), flat, this._hass);
     B["f-adv2"].set(this._advSizeSchema(), flat, this._hass);
     B["f-adv3"].set(this._advWavesSchema(), flat, this._hass);
